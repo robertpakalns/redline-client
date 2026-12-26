@@ -77,18 +77,21 @@ pub fn set_time_offset(offset: i64) {
     TIME_OFFSET_MILLIS.store(offset * 60 * 60 * 1000, Ordering::Relaxed);
 }
 
+fn spawn_write(write: impl FnOnce() -> napi::Result<()> + Send + 'static) {
+    spawn(write);
+}
+
 #[napi]
 pub fn set_entry(url: String) {
-    let url = url.clone();
     let last_entry = &*LAST_ENTRY;
 
-    spawn(move || {
-        let conn = establish_connection().unwrap();
+    spawn_write(move || {
+        let conn = establish_connection()?;
         let instant_now = Instant::now();
 
-        let (host, _, path, _, _) = parse_url(&url).map_err(napi_err).unwrap();
+        let (host, _, path, _, _) = parse_url(&url).map_err(napi_err)?;
 
-        let mut last_entry_lock = last_entry.lock().unwrap();
+        let mut last_entry_lock = last_entry.lock().map_err(napi_err)?;
 
         if let Some(ref last) = *last_entry_lock {
             let duration = instant_now.duration_since(last.instant).as_millis() as i64;
@@ -101,7 +104,7 @@ pub fn set_entry(url: String) {
                         path: last.path.clone(),
                         instant: instant_now,
                     });
-                    return;
+                    return Ok(());
                 }
 
                 let total_duration =
@@ -111,8 +114,7 @@ pub fn set_entry(url: String) {
                     "UPDATE entries SET duration = ?1 WHERE id = ?2",
                     params![total_duration, last.id],
                 )
-                .map_err(napi_err)
-                .unwrap();
+                .map_err(napi_err)?;
 
                 UNREGISTERED_DOMAIN_DURATION.store(0, Ordering::Relaxed);
 
@@ -120,8 +122,7 @@ pub fn set_entry(url: String) {
                     "INSERT INTO entries (host, path, duration, timestamp) VALUES (?1, ?2, 0, ?3)",
                     params![host, path, get_timestamp()],
                 )
-                .map_err(napi_err)
-                .unwrap();
+                .map_err(napi_err)?;
 
                 let id = conn.last_insert_rowid();
 
@@ -145,8 +146,7 @@ pub fn set_entry(url: String) {
                 "INSERT INTO entries (host, path, duration, timestamp) VALUES (?1, ?2, 0, ?3)",
                 params![host, path, get_timestamp()],
             )
-            .map_err(napi_err)
-            .unwrap();
+            .map_err(napi_err)?;
 
             let id = conn.last_insert_rowid();
 
@@ -159,6 +159,8 @@ pub fn set_entry(url: String) {
         } else {
             UNREGISTERED_DOMAIN_DURATION.store(0, Ordering::Relaxed);
         }
+
+        Ok(())
     });
 }
 
@@ -166,11 +168,11 @@ pub fn set_entry(url: String) {
 pub fn set_last_entry() {
     let last_entry = &*LAST_ENTRY;
 
-    spawn(move || {
-        let conn = establish_connection().unwrap();
+    spawn_write(move || {
+        let conn = establish_connection()?;
         let now = Instant::now();
 
-        let mut last_entry_lock = last_entry.lock().unwrap();
+        let mut last_entry_lock = last_entry.lock().map_err(napi_err)?;
         if let Some(ref last) = *last_entry_lock {
             let duration = now.duration_since(last.instant).as_millis() as i64;
 
@@ -178,11 +180,12 @@ pub fn set_last_entry() {
                 "UPDATE entries SET duration = COALESCE(duration, 0) + ?1 WHERE id = ?2",
                 params![duration, last.id],
             )
-            .map_err(napi_err)
-            .unwrap();
+            .map_err(napi_err)?;
         }
 
         *last_entry_lock = None;
+
+        Ok(())
     });
 }
 
@@ -221,7 +224,7 @@ pub fn get_all_data() -> napi::Result<AnalyticsReport> {
         let _ = tx.send(report);
     });
 
-    rx.recv().unwrap()
+    rx.recv().map_err(napi_err)?
 }
 
 fn prepare_data() -> napi::Result<AnalyticsReport> {

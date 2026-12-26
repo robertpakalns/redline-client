@@ -39,7 +39,7 @@ url_parser = { path = "url_parser" }
 [workspace.lints.clippy]
 enum_variant_names = "allow"
 
-# unwrap_used = "deny"
+unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"
 unreachable = "deny"

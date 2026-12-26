@@ -81,7 +81,7 @@ static STATIC_LINKS: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::n
 fn get_timestamp() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .unwrap()
+        .unwrap_or_default()
         .as_secs()
 }
 
@@ -94,6 +94,7 @@ fn send_packet(pipe: &mut Pipe, opcode: u32, json: &str) -> std::io::Result<()> 
     p.extend_from_slice(&opcode.to_le_bytes());
     p.extend_from_slice(&(json.len() as u32).to_le_bytes());
     p.extend_from_slice(json.as_bytes());
+
     pipe.write_all(&p)
 }
 
@@ -166,19 +167,14 @@ fn spawn_activity_updater(drpc_arc: Arc<Mutex<Drpc>>) {
             let now = get_timestamp();
             let last = LAST_UPDATE.load(Ordering::Relaxed);
 
-            // Ping every 20 second
-            if now.saturating_sub(last) >= 20 {
-                let mut drpc = drpc_arc.lock().unwrap();
-                update_activity(&mut drpc);
-                LAST_UPDATE.store(now, Ordering::Relaxed);
-                TO_BE_UPDATED.store(false, Ordering::Relaxed);
-                continue;
-            }
-
-            // Update every 2 seconds on user interaction
-            if TO_BE_UPDATED.load(Ordering::Relaxed) && now.saturating_sub(last) >= 2 {
-                let mut drpc = drpc_arc.lock().unwrap();
-                update_activity(&mut drpc);
+            let elapsed = now.saturating_sub(last);
+            if elapsed >= 20 || (TO_BE_UPDATED.load(Ordering::Relaxed) && elapsed >= 2) {
+                let Ok(mut drpc) = drpc_arc.lock() else {
+                    return;
+                };
+                if update_activity(&mut drpc).is_err() {
+                    return;
+                }
                 LAST_UPDATE.store(now, Ordering::Relaxed);
                 TO_BE_UPDATED.store(false, Ordering::Relaxed);
             }
@@ -187,17 +183,17 @@ fn spawn_activity_updater(drpc_arc: Arc<Mutex<Drpc>>) {
 }
 
 #[napi]
-pub fn init(join_btn: bool, initial_url: String, version: String) {
-    let mut instance = INSTANCE.lock().unwrap();
+pub fn init(join_btn: bool, initial_url: String, version: String) -> Result<()> {
+    let mut instance = INSTANCE.lock().map_err(napi_err)?;
     if instance.is_some() {
-        return;
+        return Ok(());
     }
 
     let pipe = match connect_to_discord() {
         Ok(pipe) => pipe,
         Err(_) => {
             // Skip if not connected
-            return;
+            return Ok(());
         }
     };
 
@@ -213,18 +209,20 @@ pub fn init(join_btn: bool, initial_url: String, version: String) {
     }));
 
     {
-        let mut drpc_lock = drpc.lock().unwrap();
-        set_status_internal(&mut drpc_lock, &initial_url).unwrap();
-        update_activity(&mut drpc_lock);
+        let mut drpc_lock = drpc.lock().map_err(napi_err)?;
+        set_status_internal(&mut drpc_lock, &initial_url)?;
+        update_activity(&mut drpc_lock).map_err(napi_err)?;
     }
 
     spawn_activity_updater(drpc.clone());
 
     *instance = Some(drpc);
+
+    Ok(())
 }
 
 fn set_status_internal(drpc: &mut Drpc, url: &str) -> Result<()> {
-    let (host, _, path, _, _) = parse_url(url).map_err(napi_err).unwrap();
+    let (host, _, path, _, _) = parse_url(url).map_err(napi_err)?;
 
     drpc.state = if path.starts_with("/games") {
         let server = path
@@ -266,14 +264,14 @@ fn set_status_internal(drpc: &mut Drpc, url: &str) -> Result<()> {
 
 #[napi]
 pub fn set_status(url: String) -> Result<()> {
-    let instance = INSTANCE.lock().unwrap();
+    let instance = INSTANCE.lock().map_err(napi_err)?;
 
     let Some(drpc_arc) = instance.as_ref() else {
         // Skip if not connected
         return Ok(());
     };
 
-    let mut drpc = drpc_arc.lock().unwrap();
+    let mut drpc = drpc_arc.lock().map_err(napi_err)?;
 
     set_status_internal(&mut drpc, &url)?;
 
@@ -282,7 +280,7 @@ pub fn set_status(url: String) -> Result<()> {
     Ok(())
 }
 
-fn update_activity(drpc: &mut Drpc) {
+fn update_activity(drpc: &mut Drpc) -> std::io::Result<()> {
     let mut buttons = vec![(
         "Download Client".to_string(),
         "https://tricko.pro/redline".to_string(),
@@ -332,18 +330,20 @@ fn update_activity(drpc: &mut Drpc) {
         get_timestamp(),
     );
 
-    send_packet(&mut drpc.pipe, 1, &json).unwrap();
+    send_packet(&mut drpc.pipe, 1, &json)
 }
 
 #[napi]
-pub fn set_join_button(enable: bool) {
-    let instance = INSTANCE.lock().unwrap();
+pub fn set_join_button(enable: bool) -> Result<()> {
+    let instance = INSTANCE.lock().map_err(napi_err)?;
 
     let Some(drpc_arc) = instance.as_ref() else {
-        return;
+        return Ok(());
     };
 
-    drpc_arc.lock().unwrap().join_btn = enable;
+    drpc_arc.lock().map_err(napi_err)?.join_btn = enable;
 
     TO_BE_UPDATED.store(true, Ordering::Relaxed);
+
+    Ok(())
 }
