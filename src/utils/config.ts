@@ -121,8 +121,8 @@ export class Config {
     return result as ConfigType;
   }
 
-  getAll(): IConfig {
-    return structuredClone(this.config);
+  getAll(): Readonly<IConfig> {
+    return this.config;
   }
 
   set(key: string, value: string | boolean): void {

@@ -18,7 +18,7 @@ const setValues = (
 const createAnalyticsSection = async (cont: HTMLElement) => {
   hideTooltip();
 
-  const data = JSON.parse(await ipcRenderer.invoke("get-analytics-data"));
+  const data = await ipcRenderer.invoke("get-analytics-data");
 
   setValues(
     data.totalTimeSpent,

@@ -59,9 +59,7 @@ ipcMain.handle("shell-open-url", (_, url: string) => {
     if (new URL(url).protocol === "https:") shell.openExternal(url);
   } catch {}
 });
-ipcMain.handle("config-get-all", () => {
-  return config.getAll();
-});
+ipcMain.handle("config-get-all", () => config.getAll());
 ipcMain.handle("config-set", (_, key: string, value: boolean) => {
   config.set(key, value);
 });
@@ -76,10 +74,8 @@ ipcMain.handle("update-userscripts-config", (_, content: string) => {
     JSON.stringify(content, null, 2),
   );
 });
-ipcMain.handle("get-app-info", () => structuredClone(APP_INFO));
-ipcMain.handle("get-analytics-data", async (): Promise<string> =>
-  JSON.stringify(await analytics.getAllData()),
-);
+ipcMain.handle("get-app-info", () => APP_INFO);
+ipcMain.handle("get-analytics-data", () => analytics.getAllData());
 ipcMain.handle("get-menu-modal-key", (): string =>
   (config.get("keybinding.enable") ?? true)
     ? (config.get("keybinding.content.MenuModal") as string)
