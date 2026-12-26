@@ -2,7 +2,6 @@ import {
   getBadges,
   mainMenuBadge,
   profileMenuBadge,
-  gameTDMBadges,
   gameDMBadges,
   escGameBadges,
 } from "./badges";
@@ -18,6 +17,7 @@ import { ipcRenderer, contextBridge, webFrame } from "electron";
 import { manageFriendsPage } from "./friends";
 import MenuModal from "../modals/menu/script";
 import { DOMAINS } from "../constants/shared";
+import { DOMWatcher } from "./domWatcher";
 
 import modalStylesString from "../../js-dist/modalStyles.css?raw";
 import clientStylesString from "../../js-dist/clientStyles.css?raw";
@@ -77,63 +77,43 @@ window.addEventListener("DOMContentLoaded", async () => {
 
   await getBadges();
 
-  const socCont = app.querySelector(".settings-and-socicons") as HTMLElement;
-  if (socCont) changeSocLinks(socCont);
-
   // Modal hint
   const menuModalKey = await ipcRenderer.invoke("get-menu-modal-key");
   const _hint = createEl("div", { id: "clientModalHint" }, "", [
     `Press ${menuModalKey} to open menu`,
   ]);
 
-  if (
-    app.querySelector("#left-icons") &&
-    !app.querySelector("#left-icons")?.querySelector("#clientModalHint")
-  )
-    app.querySelector("#left-icons")?.appendChild(_hint);
-
-  // Observers
-  const appObserver = new MutationObserver(async () => {
-    appObserver.disconnect();
-
-    const socCont = app.querySelector(".settings-and-socicons") as HTMLElement;
-    if (socCont) changeSocLinks(socCont);
-
-    const profileCont = app.querySelector(".profile-cont") as HTMLElement;
-    if (profileCont) {
-      setTrickoLink(profileCont);
-      profileMenuBadge(profileCont);
-    }
-
-    const friendsCont = app.querySelector(".container .friends") as HTMLElement;
-    if (friendsCont) manageFriendsPage(friendsCont);
-
-    const tdmCont = app.querySelector(".players-cont") as HTMLElement;
-    if (tdmCont) gameTDMBadges(tdmCont);
-    const dmCont = app.querySelector(".players-cont") as HTMLElement;
-    if (dmCont) gameDMBadges(dmCont);
-    const parkourCont = app.querySelector(".tab-parkour-info") as HTMLElement;
-    if (parkourCont) gameDMBadges(parkourCont);
-
-    const escPlayersCont = app.querySelector(
-      ".game-interface .left-container",
-    ) as HTMLElement;
-    if (escPlayersCont) escGameBadges(escPlayersCont);
-
-    const playerCont = app.querySelector(
+  // Observers: each container gets its own scoped observer
+  const refreshMainMenuBadge = (): void => {
+    const playerCont = app.querySelector<HTMLElement>(
       "#team-section > .player-cont",
-    ) as HTMLElement;
+    );
     if (playerCont) mainMenuBadge(playerCont);
+  };
 
-    if (
-      app.querySelector("#left-icons") &&
-      !app.querySelector("#left-icons")?.querySelector("#clientModalHint")
+  new DOMWatcher(app)
+    // Main menu
+    .watch(".settings-and-socicons", changeSocLinks)
+    .watch(
+      "#left-icons",
+      (el) => {
+        if (!el.querySelector("#clientModalHint")) el.appendChild(_hint);
+      },
+      { childList: true },
     )
-      app.querySelector("#left-icons")?.appendChild(_hint);
-
-    appObserver.observe(app, { childList: true, subtree: true });
-  });
-  appObserver.observe(app, { childList: true, subtree: true });
+    .watch("#team-section > .player-cont", mainMenuBadge)
+    .watch("#auth-user", refreshMainMenuBadge)
+    // Profile & friends
+    .watch(".profile-cont", (el) => {
+      setTrickoLink(el);
+      profileMenuBadge(el);
+    })
+    .watch(".container .friends", manageFriendsPage)
+    // In-game
+    .watch(".players-cont", gameDMBadges)
+    .watch(".tab-parkour-info", gameDMBadges)
+    .watch(".game-interface .left-container", escGameBadges)
+    .start();
 
   const overlay = document.getElementById("overlay") as HTMLElement;
   let lastVersionState: boolean | null = null;
