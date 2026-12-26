@@ -1,4 +1,4 @@
-use napi::Error;
+use napi::{Env, Error, Task, bindgen_prelude::AsyncTask};
 use napi_derive::napi;
 use rusqlite::{Connection, params};
 use std::{
@@ -155,7 +155,6 @@ impl Worker {
                 return Ok(());
             }
             if last.host == host && last.path == path {
-                last.instant = instant;
                 return Ok(());
             }
 
@@ -191,9 +190,9 @@ impl Worker {
 }
 
 #[napi]
-pub fn set_time_offset(offset: i64) -> napi::Result<()> {
+pub fn set_time_offset(offset_minutes: i64) -> napi::Result<()> {
     WORKER
-        .send(Command::SetTimeOffset(offset * 60 * 60 * 1000))
+        .send(Command::SetTimeOffset(offset_minutes * 60_000))
         .map_err(napi_err)
 }
 
@@ -244,13 +243,28 @@ pub struct AnalyticsReport {
     pub total_games_played: i64,
 }
 
-#[napi]
-pub fn get_all_data() -> napi::Result<AnalyticsReport> {
+pub struct ReportTask(mpsc::Receiver<napi::Result<AnalyticsReport>>);
+
+impl Task for ReportTask {
+    type Output = AnalyticsReport;
+    type JsValue = AnalyticsReport;
+
+    fn compute(&mut self) -> napi::Result<Self::Output> {
+        self.0.recv().map_err(napi_err)?
+    }
+
+    fn resolve(&mut self, _env: Env, report: Self::Output) -> napi::Result<Self::JsValue> {
+        Ok(report)
+    }
+}
+
+#[napi(ts_return_type = "Promise<AnalyticsReport>")]
+pub fn get_all_data() -> napi::Result<AsyncTask<ReportTask>> {
     let (tx, rx) = mpsc::channel();
 
     WORKER.send(Command::Report(tx)).map_err(napi_err)?;
 
-    rx.recv().map_err(napi_err)?
+    Ok(AsyncTask::new(ReportTask(rx)))
 }
 
 fn prepare_data(conn: &Connection, offset: i64) -> napi::Result<AnalyticsReport> {

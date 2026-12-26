@@ -77,8 +77,8 @@ ipcMain.handle("update-userscripts-config", (_, content: string) => {
   );
 });
 ipcMain.handle("get-app-info", () => structuredClone(APP_INFO));
-ipcMain.handle("get-analytics-data", (): string =>
-  JSON.stringify(analytics.getAllData()),
+ipcMain.handle("get-analytics-data", async (): Promise<string> =>
+  JSON.stringify(await analytics.getAllData()),
 );
 ipcMain.handle("get-menu-modal-key", (): string =>
   (config.get("keybinding.enable") ?? true)
