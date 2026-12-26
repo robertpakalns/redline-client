@@ -29,11 +29,20 @@ const addBadges = (cont: HTMLElement, shortId: string): void => {
 
 let badgesMap: Map<string, any> = new Map();
 
-export const getBadges = async () => {
-  const response = await fetch("https://redline.tricko.pro/get_data");
-  const data = await response.json();
+// Returns true if loaded the data successfully
+export const getRedlineBadges = async (): Promise<boolean> => {
+  try {
+    const response = await fetch("https://redline.tricko.pro/get_data");
+    if (!response.ok) return false;
 
-  badgesMap = new Map(data.map((u: any) => [u.short_id, u]));
+    const data = await response.json();
+    badgesMap = new Map(data.map((u: any) => [u.short_id, u]));
+
+    return true;
+  } catch (err) {
+    console.error("Failed to fetch Redline badges:", err);
+    return false;
+  }
 };
 
 export const profileMenuBadge = (cont: HTMLElement): void => {

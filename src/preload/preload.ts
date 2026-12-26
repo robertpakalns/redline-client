@@ -1,5 +1,5 @@
 import {
-  getBadges,
+  getRedlineBadges,
   mainMenuBadge,
   profileMenuBadge,
   gameDMBadges,
@@ -75,7 +75,35 @@ window.addEventListener("DOMContentLoaded", async () => {
   const app: HTMLElement | null = document.getElementById("app");
   if (!app) return;
 
-  await getBadges();
+  const refreshMainMenuBadge = (): void => {
+    const playerCont = app.querySelector<HTMLElement>(
+      "#team-section > .player-cont",
+    );
+    if (playerCont) mainMenuBadge(playerCont);
+  };
+
+  getRedlineBadges().then((loaded) => {
+    if (!loaded) return;
+
+    refreshMainMenuBadge();
+
+    const profileCont = app.querySelector<HTMLElement>(".profile-cont");
+    if (profileCont) profileMenuBadge(profileCont);
+
+    const friendsCont = app.querySelector<HTMLElement>(".container .friends");
+    if (friendsCont) manageFriendsPage(friendsCont);
+
+    const playersCont = app.querySelector<HTMLElement>(".players-cont");
+    if (playersCont) gameDMBadges(playersCont);
+
+    const parkourCont = app.querySelector<HTMLElement>(".tab-parkour-info");
+    if (parkourCont) gameDMBadges(parkourCont);
+
+    const escPlayersCont = app.querySelector<HTMLElement>(
+      ".game-interface .left-container",
+    );
+    if (escPlayersCont) escGameBadges(escPlayersCont);
+  });
 
   // Modal hint
   const menuModalKey = await ipcRenderer.invoke("get-menu-modal-key");
@@ -84,13 +112,6 @@ window.addEventListener("DOMContentLoaded", async () => {
   ]);
 
   // Observers: each container gets its own scoped observer
-  const refreshMainMenuBadge = (): void => {
-    const playerCont = app.querySelector<HTMLElement>(
-      "#team-section > .player-cont",
-    );
-    if (playerCont) mainMenuBadge(playerCont);
-  };
-
   new DOMWatcher(app)
     // Main menu
     .watch(".settings-and-socicons", changeSocLinks)
