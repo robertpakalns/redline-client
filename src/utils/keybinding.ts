@@ -31,7 +31,7 @@ const keybinding = (mainWindow: BrowserWindow): void => {
     ]);
 
   let keySet = newSet();
-  let justChanged = new Set<string>();
+  const justChanged = new Set<string>();
 
   ipcMain.on("change-keybind", (_, key: keyof typeof k, value: string) => {
     k[key] = value;

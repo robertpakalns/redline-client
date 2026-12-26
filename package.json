@@ -11,11 +11,11 @@
   },
   "license": "ISC",
   "devDependencies": {
-    "@napi-rs/cli": "^3.10.9",
-    "electron": "^45.2.0",
+    "@napi-rs/cli": "^3.13.0",
+    "electron": "^45.8.2",
     "electron-builder": "^26.18.0"
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "latest"
   }
 }

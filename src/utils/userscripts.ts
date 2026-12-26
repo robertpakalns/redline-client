@@ -99,7 +99,7 @@ const getUserScriptsFiles = async (): Promise<void> => {
     await writeFile(userScriptsPath, JSON.stringify(defaultConfig, null, 2));
   }
 
-  let { enable, scripts, styles } = data;
+  const { enable, scripts, styles } = data;
 
   const originalEnable = enable;
   const originalScripts = JSON.stringify(scripts);

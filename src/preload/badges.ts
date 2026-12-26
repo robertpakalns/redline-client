@@ -17,7 +17,7 @@ const linkedBadge = (linkedTime: string): HTMLElement => {
 const addBadges = (cont: HTMLElement, shortId: string): void => {
   if (!cont) return;
 
-  let user = badgesMap.get(shortId);
+  const user = badgesMap.get(shortId);
   if (!user) return;
 
   const badgesCont = createEl("div", {}, "badgesCont", [
