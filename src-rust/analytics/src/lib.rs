@@ -5,11 +5,7 @@ use std::{
     collections::{HashMap, HashSet},
     io::ErrorKind::NotFound,
     path::PathBuf,
-    sync::{
-        LazyLock, Mutex,
-        atomic::{AtomicI64, Ordering},
-        mpsc,
-    },
+    sync::{LazyLock, mpsc},
     thread::spawn,
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
@@ -23,9 +19,37 @@ struct LastEntry {
     instant: Instant,
 }
 
-static LAST_ENTRY: LazyLock<Mutex<Option<LastEntry>>> = LazyLock::new(|| Mutex::new(None));
-static UNREGISTERED_DOMAIN_DURATION: AtomicI64 = AtomicI64::new(0);
-static TIME_OFFSET_MILLIS: AtomicI64 = AtomicI64::new(0);
+enum Command {
+    SetTimeOffset(i64),
+    SetEntry {
+        url: String,
+        instant: Instant,
+        timestamp: i64,
+    },
+    Finish(Instant, mpsc::Sender<napi::Result<()>>),
+    Report(mpsc::Sender<napi::Result<AnalyticsReport>>),
+}
+
+static WORKER: LazyLock<mpsc::Sender<Command>> = LazyLock::new(|| {
+    let (tx, rx) = mpsc::channel();
+
+    spawn(move || {
+        let mut worker = Worker::default();
+        for command in rx {
+            let _ = worker.handle(command);
+        }
+    });
+
+    tx
+});
+
+#[derive(Default)]
+struct Worker {
+    conn: Option<Connection>,
+    last_entry: Option<LastEntry>,
+    unregistered_duration: i64,
+    time_offset_millis: i64,
+}
 
 const MILLIS_PER_DAY: i64 = 86_400_000;
 const ALLOWED_DOMAINS: [&str; 5] = [
@@ -72,121 +96,126 @@ fn establish_connection() -> napi::Result<Connection> {
     Ok(conn)
 }
 
-#[napi]
-pub fn set_time_offset(offset: i64) {
-    TIME_OFFSET_MILLIS.store(offset * 60 * 60 * 1000, Ordering::Relaxed);
-}
+impl Worker {
+    fn connection(&mut self) -> napi::Result<&Connection> {
+        match &mut self.conn {
+            Some(conn) => Ok(conn),
+            slot => Ok(slot.insert(establish_connection()?)),
+        }
+    }
 
-fn spawn_write(write: impl FnOnce() -> napi::Result<()> + Send + 'static) {
-    spawn(write);
-}
-
-#[napi]
-pub fn set_entry(url: String) {
-    let last_entry = &*LAST_ENTRY;
-
-    spawn_write(move || {
-        let conn = establish_connection()?;
-        let instant_now = Instant::now();
-
-        let (host, _, path, _, _) = parse_url(&url).map_err(napi_err)?;
-
-        let mut last_entry_lock = last_entry.lock().map_err(napi_err)?;
-
-        if let Some(ref last) = *last_entry_lock {
-            let duration = instant_now.duration_since(last.instant).as_millis() as i64;
-
-            if ALLOWED_DOMAINS.contains(&host.as_str()) {
-                if last.host == host && last.path == path {
-                    *last_entry_lock = Some(LastEntry {
-                        id: last.id,
-                        host: last.host.clone(),
-                        path: last.path.clone(),
-                        instant: instant_now,
-                    });
-                    return Ok(());
-                }
-
-                let total_duration =
-                    duration + UNREGISTERED_DOMAIN_DURATION.load(Ordering::Relaxed);
-
-                conn.execute(
-                    "UPDATE entries SET duration = ?1 WHERE id = ?2",
-                    params![total_duration, last.id],
-                )
-                .map_err(napi_err)?;
-
-                UNREGISTERED_DOMAIN_DURATION.store(0, Ordering::Relaxed);
-
-                conn.execute(
-                    "INSERT INTO entries (host, path, duration, timestamp) VALUES (?1, ?2, 0, ?3)",
-                    params![host, path, get_timestamp()],
-                )
-                .map_err(napi_err)?;
-
-                let id = conn.last_insert_rowid();
-
-                *last_entry_lock = Some(LastEntry {
-                    id,
-                    host,
-                    path,
-                    instant: instant_now,
-                });
-            } else {
-                UNREGISTERED_DOMAIN_DURATION.fetch_add(duration, Ordering::Relaxed);
-                *last_entry_lock = Some(LastEntry {
-                    id: last.id,
-                    host: last.host.clone(),
-                    path: last.path.clone(),
-                    instant: instant_now,
-                });
+    fn handle(&mut self, command: Command) -> napi::Result<()> {
+        match command {
+            Command::SetTimeOffset(offset) => self.time_offset_millis = offset,
+            Command::SetEntry {
+                url,
+                instant,
+                timestamp,
+            } => self.set_entry(&url, instant, timestamp)?,
+            Command::Finish(now, reply) => {
+                let _ = reply.send(self.finish(now));
             }
-        } else if ALLOWED_DOMAINS.contains(&host.as_str()) {
-            conn.execute(
-                "INSERT INTO entries (host, path, duration, timestamp) VALUES (?1, ?2, 0, ?3)",
-                params![host, path, get_timestamp()],
-            )
-            .map_err(napi_err)?;
-
-            let id = conn.last_insert_rowid();
-
-            *last_entry_lock = Some(LastEntry {
-                id,
-                host,
-                path,
-                instant: instant_now,
-            });
-        } else {
-            UNREGISTERED_DOMAIN_DURATION.store(0, Ordering::Relaxed);
+            Command::Report(reply) => {
+                let offset = self.time_offset_millis;
+                let report = self
+                    .connection()
+                    .and_then(|conn| prepare_data(conn, offset));
+                let _ = reply.send(report);
+            }
         }
 
         Ok(())
-    });
+    }
+
+    fn finish(&mut self, now: Instant) -> napi::Result<()> {
+        if let Some(last) = &self.last_entry {
+            let duration = now.duration_since(last.instant).as_millis() as i64;
+            let id = last.id;
+            self.connection()?
+                .execute(
+                    "UPDATE entries SET duration = COALESCE(duration, 0) + ?1 WHERE id = ?2",
+                    params![duration, id],
+                )
+                .map_err(napi_err)?;
+            self.last_entry = None;
+        }
+
+        Ok(())
+    }
+
+    fn set_entry(&mut self, url: &str, instant: Instant, timestamp: i64) -> napi::Result<()> {
+        let (host, _, path, _, _) = parse_url(url).map_err(napi_err)?;
+        let allowed = ALLOWED_DOMAINS.contains(&host.as_str());
+
+        if let Some(last) = &mut self.last_entry {
+            let duration = instant.duration_since(last.instant).as_millis() as i64;
+            if !allowed {
+                self.unregistered_duration += duration;
+                last.instant = instant;
+                return Ok(());
+            }
+            if last.host == host && last.path == path {
+                last.instant = instant;
+                return Ok(());
+            }
+
+            let id = last.id;
+            let total_duration = duration + self.unregistered_duration;
+            self.connection()?
+                .execute(
+                    "UPDATE entries SET duration = ?1 WHERE id = ?2",
+                    params![total_duration, id],
+                )
+                .map_err(napi_err)?;
+            self.unregistered_duration = 0;
+        } else if !allowed {
+            self.unregistered_duration = 0;
+            return Ok(());
+        }
+
+        let conn = self.connection()?;
+        conn.execute(
+            "INSERT INTO entries (host, path, duration, timestamp) VALUES (?1, ?2, 0, ?3)",
+            params![host, path, timestamp],
+        )
+        .map_err(napi_err)?;
+        self.last_entry = Some(LastEntry {
+            id: conn.last_insert_rowid(),
+            host,
+            path,
+            instant,
+        });
+
+        Ok(())
+    }
 }
 
 #[napi]
-pub fn set_last_entry() {
-    let last_entry = &*LAST_ENTRY;
+pub fn set_time_offset(offset: i64) -> napi::Result<()> {
+    WORKER
+        .send(Command::SetTimeOffset(offset * 60 * 60 * 1000))
+        .map_err(napi_err)
+}
 
-    spawn_write(move || {
-        let conn = establish_connection()?;
-        let now = Instant::now();
+#[napi]
+pub fn set_entry(url: String) -> napi::Result<()> {
+    WORKER
+        .send(Command::SetEntry {
+            url,
+            instant: Instant::now(),
+            timestamp: get_timestamp(),
+        })
+        .map_err(napi_err)
+}
 
-        let mut last_entry_lock = last_entry.lock().map_err(napi_err)?;
-        if let Some(ref last) = *last_entry_lock {
-            let duration = now.duration_since(last.instant).as_millis() as i64;
+#[napi]
+pub fn set_last_entry() -> napi::Result<()> {
+    let (tx, rx) = mpsc::channel();
+    WORKER
+        .send(Command::Finish(Instant::now(), tx))
+        .map_err(napi_err)?;
 
-            conn.execute(
-                "UPDATE entries SET duration = COALESCE(duration, 0) + ?1 WHERE id = ?2",
-                params![duration, last.id],
-            )
-            .map_err(napi_err)?;
-        }
-
-        *last_entry_lock = None;
-
-        Ok(())
-    });
+    rx.recv().map_err(napi_err)?
 }
 
 #[napi(object)]
@@ -219,17 +248,12 @@ pub struct AnalyticsReport {
 pub fn get_all_data() -> napi::Result<AnalyticsReport> {
     let (tx, rx) = mpsc::channel();
 
-    spawn(move || {
-        let report = prepare_data();
-        let _ = tx.send(report);
-    });
+    WORKER.send(Command::Report(tx)).map_err(napi_err)?;
 
     rx.recv().map_err(napi_err)?
 }
 
-fn prepare_data() -> napi::Result<AnalyticsReport> {
-    let conn = establish_connection()?;
-
+fn prepare_data(conn: &Connection, offset: i64) -> napi::Result<AnalyticsReport> {
     let mut stmt = conn
         .prepare("SELECT host, path, duration, timestamp FROM entries")
         .map_err(napi_err)?;
@@ -259,7 +283,7 @@ fn prepare_data() -> napi::Result<AnalyticsReport> {
         total_time_spent += entry.duration;
         *time_spent_per_host.entry(entry.host.clone()).or_insert(0) += entry.duration;
 
-        let day = (entry.timestamp + TIME_OFFSET_MILLIS.load(Ordering::Relaxed)) / MILLIS_PER_DAY;
+        let day = (entry.timestamp + offset) / MILLIS_PER_DAY;
 
         let (total, game) = daily_map.entry(day).or_insert((0, 0));
 

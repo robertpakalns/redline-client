@@ -4,10 +4,7 @@ use std::{
     collections::HashMap,
     io::{Read, Write},
     process,
-    sync::{
-        Arc, LazyLock, Mutex,
-        atomic::{AtomicBool, AtomicU64, Ordering},
-    },
+    sync::{LazyLock, Mutex},
     thread::{sleep, spawn},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -28,6 +25,7 @@ type Pipe = UnixStream;
 struct Drpc {
     start_ts: u64,
     join_btn: bool,
+    pending: bool,
     state: String,
     details: String,
     join_url: String,
@@ -41,7 +39,7 @@ struct Drpc {
     version_text: String,
 }
 
-static INSTANCE: LazyLock<Mutex<Option<Arc<Mutex<Drpc>>>>> = LazyLock::new(|| Mutex::new(None));
+static INSTANCE: Mutex<Option<Drpc>> = Mutex::new(None);
 
 const CLIENT_ID: &str = "1385893715519864933";
 static STATIC_LINKS: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| {
@@ -156,27 +154,27 @@ fn connect_to_discord() -> std::io::Result<Pipe> {
     ))
 }
 
-static LAST_UPDATE: AtomicU64 = AtomicU64::new(0);
-static TO_BE_UPDATED: AtomicBool = AtomicBool::new(false);
-
-fn spawn_activity_updater(drpc_arc: Arc<Mutex<Drpc>>) {
-    spawn(move || {
+fn spawn_activity_updater() {
+    spawn(|| {
+        let mut last_update = 0;
         loop {
             sleep(Duration::from_millis(500));
+            let Ok(mut instance) = INSTANCE.lock() else {
+                return;
+            };
+            let Some(drpc) = instance.as_mut() else {
+                return;
+            };
 
             let now = get_timestamp();
-            let last = LAST_UPDATE.load(Ordering::Relaxed);
-
-            let elapsed = now.saturating_sub(last);
-            if elapsed >= 20 || (TO_BE_UPDATED.load(Ordering::Relaxed) && elapsed >= 2) {
-                let Ok(mut drpc) = drpc_arc.lock() else {
-                    return;
-                };
-                if update_activity(&mut drpc).is_err() {
+            let elapsed = now.saturating_sub(last_update);
+            if elapsed >= 20 || (drpc.pending && elapsed >= 2) {
+                if update_activity(drpc).is_err() {
+                    *instance = None;
                     return;
                 }
-                LAST_UPDATE.store(now, Ordering::Relaxed);
-                TO_BE_UPDATED.store(false, Ordering::Relaxed);
+                last_update = now;
+                drpc.pending = false;
             }
         }
     });
@@ -197,26 +195,22 @@ pub fn init(join_btn: bool, initial_url: String, version: String) -> Result<()> 
         }
     };
 
-    let drpc = Arc::new(Mutex::new(Drpc {
+    let mut drpc = Drpc {
         pipe,
         start_ts: get_timestamp(),
         join_btn,
+        pending: false,
         state: "Playing Kirka.io".to_string(),
         details: String::new(),
         join_url: "redline://".to_string(),
         pid: process::id(),
         version_text: format!("Redline Client v{}", version),
-    }));
-
-    {
-        let mut drpc_lock = drpc.lock().map_err(napi_err)?;
-        set_status_internal(&mut drpc_lock, &initial_url)?;
-        update_activity(&mut drpc_lock).map_err(napi_err)?;
-    }
-
-    spawn_activity_updater(drpc.clone());
+    };
+    set_status_internal(&mut drpc, &initial_url)?;
+    update_activity(&mut drpc).map_err(napi_err)?;
 
     *instance = Some(drpc);
+    spawn_activity_updater();
 
     Ok(())
 }
@@ -264,18 +258,16 @@ fn set_status_internal(drpc: &mut Drpc, url: &str) -> Result<()> {
 
 #[napi]
 pub fn set_status(url: String) -> Result<()> {
-    let instance = INSTANCE.lock().map_err(napi_err)?;
+    let mut instance = INSTANCE.lock().map_err(napi_err)?;
 
-    let Some(drpc_arc) = instance.as_ref() else {
+    let Some(drpc) = instance.as_mut() else {
         // Skip if not connected
         return Ok(());
     };
 
-    let mut drpc = drpc_arc.lock().map_err(napi_err)?;
+    set_status_internal(drpc, &url)?;
 
-    set_status_internal(&mut drpc, &url)?;
-
-    TO_BE_UPDATED.store(true, Ordering::Relaxed);
+    drpc.pending = true;
 
     Ok(())
 }
@@ -335,15 +327,14 @@ fn update_activity(drpc: &mut Drpc) -> std::io::Result<()> {
 
 #[napi]
 pub fn set_join_button(enable: bool) -> Result<()> {
-    let instance = INSTANCE.lock().map_err(napi_err)?;
+    let mut instance = INSTANCE.lock().map_err(napi_err)?;
 
-    let Some(drpc_arc) = instance.as_ref() else {
+    let Some(drpc) = instance.as_mut() else {
         return Ok(());
     };
 
-    drpc_arc.lock().map_err(napi_err)?.join_btn = enable;
-
-    TO_BE_UPDATED.store(true, Ordering::Relaxed);
+    drpc.join_btn = enable;
+    drpc.pending = true;
 
     Ok(())
 }
