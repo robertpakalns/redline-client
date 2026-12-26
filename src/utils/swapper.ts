@@ -3,11 +3,18 @@ import { mkdir, readdir, access } from "fs/promises";
 import { BLOCKED_DOMAINS } from "../constants/main";
 import { DOMAINS } from "../constants/shared";
 import { Config, configDir } from "./config";
+import { join, resolve, sep } from "path";
 import { fromRoot } from "./functions";
 import { pathToFileURL } from "url";
-import { join } from "path";
 
 const config = new Config();
+
+// Resolve the path and make sure it stays inside the allowed directory
+const resolveInside = (base: string, target: string): string | null => {
+  const root = resolve(base);
+  const full = resolve(root, target);
+  return full.startsWith(root + sep) ? full : null;
+};
 
 const swapper = async (webContents: WebContents): Promise<void> => {
   const { adblocker, swapper } = config.get("client") as {
@@ -27,10 +34,16 @@ const swapper = async (webContents: WebContents): Promise<void> => {
     const assetName = u.searchParams.get("asset");
     const relPath = u.searchParams.get("path");
 
-    let localPath: string | undefined;
-    if (relPath) localPath = fromRoot(relPath);
-    else if (assetName) localPath = join(configDir, "swapper", assetName);
+    let localPath: string | null;
+    if (relPath)
+      localPath = resolveInside(
+        fromRoot("assets"),
+        relPath.replace(/^assets[\/\\]/, ""),
+      );
+    else if (assetName) localPath = resolveInside(swapperFolder, assetName);
     else return new Response(null, { status: 404 });
+
+    if (!localPath) return new Response(null, { status: 403 });
 
     try {
       await access(localPath);
