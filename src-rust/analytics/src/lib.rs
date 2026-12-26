@@ -217,7 +217,6 @@ pub fn set_last_entry() -> napi::Result<()> {
     rx.recv().map_err(napi_err)?
 }
 
-#[napi(object)]
 pub struct Entry {
     pub host: String,
     pub path: String,
