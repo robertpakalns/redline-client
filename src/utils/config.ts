@@ -6,7 +6,6 @@ import { join } from "path";
 
 export interface IConfig {
   client: {
-    firstJoin: boolean;
     adblocker: boolean;
     fpsUncap: boolean;
     fullscreen: boolean;
@@ -40,7 +39,6 @@ export type ConfigType = string | object | boolean | undefined;
 
 export const defaultConfig: IConfig = {
   client: {
-    firstJoin: true,
     adblocker: true,
     fpsUncap: false,
     fullscreen: false,
