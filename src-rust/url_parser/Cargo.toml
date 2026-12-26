@@ -6,3 +6,6 @@ edition.workspace = true
 description = "Simple, dependency-free URL parser"
 repository.workspace = true
 license-file.workspace = true
+
+[lints]
+workspace = true

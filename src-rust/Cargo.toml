@@ -1,10 +1,10 @@
 [workspace]
 members = [
-  # NAPI modules
-  "analytics",
-  "drpc",
-  # Utilities
-  "url_parser",
+    # NAPI modules
+    "analytics",
+    "drpc",
+    # Utilities
+    "url_parser",
 ]
 resolver = "2"
 
@@ -27,11 +27,25 @@ debug-assertions = false
 dirs = { version = "7.0.0", default-features = false }
 napi = { version = "3.15.0", default-features = false }
 napi-derive = { version = "3.6.13", default-features = false, features = [
-  "type-def",
+    "type-def",
 ] }
 napi-build = { version = "2.6.0", default-features = false }
 rusqlite = { version = "0.41.0", default-features = false, features = [
-  "bundled",
+    "bundled",
 ] }
 
 url_parser = { path = "url_parser" }
+
+[workspace.lints.clippy]
+enum_variant_names = "allow"
+
+# unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+indexing_slicing = "deny"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
