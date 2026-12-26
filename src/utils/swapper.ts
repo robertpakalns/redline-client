@@ -16,18 +16,9 @@ const resolveInside = (base: string, target: string): string | null => {
   return full.startsWith(root + sep) ? full : null;
 };
 
-const swapper = async (webContents: WebContents): Promise<void> => {
-  const { adblocker, swapper } = config.get("client") as {
-    adblocker: boolean;
-    swapper: boolean;
-  };
+const swapperFolder = join(configDir, "swapper");
 
-  const swapperFolder = join(configDir, "swapper");
-
-  await mkdir(swapperFolder, { recursive: true });
-  const swapperFiles = new Set<string>(await readdir(swapperFolder));
-
-  // Handle protocol
+export const registerRedlineProtocol = (): void => {
   protocol.handle("redline", async ({ url }) => {
     const u = new URL(url);
 
@@ -52,6 +43,21 @@ const swapper = async (webContents: WebContents): Promise<void> => {
       return new Response(null, { status: 404 });
     }
   });
+};
+
+export const swapper = async (webContents: WebContents): Promise<void> => {
+  const { adblocker, swapper } = config.get("client") as {
+    adblocker: boolean;
+    swapper: boolean;
+  };
+
+  let swapperFiles = new Set<string>();
+  try {
+    await mkdir(swapperFolder, { recursive: true });
+    swapperFiles = new Set<string>(await readdir(swapperFolder));
+  } catch (e) {
+    console.error("Swapper: failed to read swapper folder", e);
+  }
 
   const swapFile = async (name: string): Promise<string | null> => {
     // Resource detection based on the file name and extension
@@ -91,5 +97,3 @@ const swapper = async (webContents: WebContents): Promise<void> => {
     },
   );
 };
-
-export default swapper;

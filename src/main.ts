@@ -15,7 +15,7 @@ import { join } from "path";
 // JavaScript modules
 import { userscripts } from "./utils/userscripts";
 import keybinding from "./utils/keybinding";
-import swapper from "./utils/swapper";
+import { swapper, registerRedlineProtocol } from "./utils/swapper";
 
 // Rust modules
 import analytics from "../src-rust/analytics/index";
@@ -112,7 +112,7 @@ const createWindow = (initialURL: string): void => {
   });
 
   keybinding(mainWindow);
-  swapper(webContents);
+  swapper(webContents).catch((e) => console.error("Swapper error:", e));
   userscripts(webContents);
 };
 
@@ -150,6 +150,8 @@ app.on("ready", () => {
     deeplinkURL || `https://${getHost()}`,
     CLIENT_VERSION,
   );
+
+  registerRedlineProtocol();
 
   createWindow(deeplinkURL || `https://${getHost()}`);
 
