@@ -22,7 +22,13 @@ const keybinding = (mainWindow: BrowserWindow): void => {
   };
 
   const newSet = () =>
-    new Set<string>([k.MenuModal, k.Reload, k.Fullscreen, k.DevTools]);
+    new Set<string>([
+      k.CloseModal,
+      k.MenuModal,
+      k.Reload,
+      k.Fullscreen,
+      k.DevTools,
+    ]);
 
   let keySet = newSet();
   let justChanged = new Set<string>();

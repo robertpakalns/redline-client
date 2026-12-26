@@ -29,7 +29,7 @@ contextBridge.exposeInMainWorld("appconsole", window.console);
 
 webFrame.executeJavaScript(rafYieldRaw);
 
-const appendStyles = async (): Promise<void> => {
+const appendStyles = (): void => {
   const modalStyles = createEl("style");
   modalStyles.innerHTML = modalStylesString;
 

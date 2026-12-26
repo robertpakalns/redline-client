@@ -116,7 +116,6 @@ const createWindow = (initialURL: string): void => {
   userscripts(webContents);
 };
 
-// FPS uncap for Windows only
 if (config.get("client.fpsUncap")) {
   app.commandLine.appendSwitch("disable-frame-rate-limit");
   app.commandLine.appendSwitch("disable-gpu-vsync");
@@ -201,4 +200,4 @@ app.on("ready", () => {
   });
 });
 
-app.on("before-quit", analytics.setLastEntry);
+app.on("before-quit", () => analytics.setLastEntry());
