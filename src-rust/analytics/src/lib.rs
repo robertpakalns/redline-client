@@ -41,10 +41,10 @@ fn napi_err<E: std::fmt::Display>(e: E) -> Error {
 }
 
 fn get_timestamp() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("Time went backwards")
-        .as_millis() as i64
+    match SystemTime::now().duration_since(UNIX_EPOCH) {
+        Ok(elapsed) => elapsed.as_millis() as i64,
+        Err(before_epoch) => -(before_epoch.duration().as_millis() as i64),
+    }
 }
 
 fn get_db_path() -> std::io::Result<PathBuf> {
