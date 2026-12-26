@@ -192,6 +192,6 @@ ipcRenderer.on("toggle-window", (_, modal) => {
   }
 });
 ipcRenderer.on("new-menu-modal-key", (_, key: string): void => {
-  document.getElementById("clientModalHint")!.textContent =
-    `Press ${key} to open menu`;
+  const hint = document.getElementById("clientModalHint");
+  if (hint) hint.textContent = `Press ${key} to open menu`;
 });
