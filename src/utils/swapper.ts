@@ -10,7 +10,7 @@ import { pathToFileURL } from "url";
 const config = new Config();
 
 // Resolve the path and make sure it stays inside the allowed directory
-const resolveInside = (base: string, target: string): string | null => {
+export const resolveInside = (base: string, target: string): string | null => {
   const root = resolve(base);
   const full = resolve(root, target);
   return full.startsWith(root + sep) ? full : null;

@@ -15,7 +15,11 @@ import { join } from "path";
 // JavaScript modules
 import { userscripts } from "./utils/userscripts";
 import keybinding from "./utils/keybinding";
-import { swapper, registerRedlineProtocol } from "./utils/swapper";
+import {
+  swapper,
+  registerRedlineProtocol,
+  resolveInside,
+} from "./utils/swapper";
 
 // Rust modules
 import analytics from "../src-rust/analytics/index";
@@ -46,9 +50,10 @@ const handleURL = (url: string): void => {
   analytics.setEntry(lastURL);
 };
 
-ipcMain.handle("open-from-path", (_, path: string) =>
-  shell.openPath(join(configDir, path)),
-);
+ipcMain.handle("open-from-path", (_, path: string) => {
+  const target = resolveInside(configDir, path);
+  return target ? shell.openPath(target) : "Invalid path";
+});
 ipcMain.handle("shell-open-external", (_, url: string) =>
   shell.openExternal(url),
 );
