@@ -118,8 +118,8 @@ img.logo#logo {
     cursor: pointer;
 
     img {
-        max-height: 25px;
-        max-width: 25px;
+        height: 0.75em;
+        width: auto;
         display: block;
     }
 
