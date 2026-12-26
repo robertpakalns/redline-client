@@ -45,55 +45,62 @@ export const registerRedlineProtocol = (): void => {
   });
 };
 
+// Swapper: returns a checker for files placed in the swapper folder
+const createSwapper = async (): Promise<(name: string) => Promise<boolean>> => {
+  let files = new Set<string>();
+  try {
+    await mkdir(swapperFolder, { recursive: true });
+    files = new Set<string>(await readdir(swapperFolder));
+  } catch (e) {
+    console.error("Swapper: failed to read swapper folder", e);
+  }
+
+  return async (name) => {
+    if (!files.has(name)) return false;
+    try {
+      await access(join(swapperFolder, name));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+};
+
+// Adblocker: independent of the swapper; never depends on filesystem state
+const isBlocked = (host: string): boolean => BLOCKED_DOMAINS.has(host);
+
 export const swapper = async (webContents: WebContents): Promise<void> => {
   const { adblocker, swapper } = config.get("client") as {
     adblocker: boolean;
     swapper: boolean;
   };
 
-  let swapperFiles = new Set<string>();
-  try {
-    await mkdir(swapperFolder, { recursive: true });
-    swapperFiles = new Set<string>(await readdir(swapperFolder));
-  } catch (e) {
-    console.error("Swapper: failed to read swapper folder", e);
-  }
-
-  const swapFile = async (name: string): Promise<string | null> => {
-    // Resource detection based on the file name and extension
-    if (!swapperFiles.has(name)) return null;
-    const localFilePath = join(swapperFolder, name);
-
-    try {
-      await access(localFilePath);
-      return `file://${localFilePath}`;
-    } catch {
-      return null;
-    }
-  };
+  let hasSwapFile: (name: string) => Promise<boolean> = async () => false;
 
   webContents.session.webRequest.onBeforeRequest(
     async ({ url }, callback): Promise<void> => {
-      const { protocol, host, pathname } = new URL(url);
+      try {
+        const { protocol, host, pathname } = new URL(url);
 
-      if (protocol === "file:") return callback({});
+        if (protocol === "file:") return callback({});
 
-      // Block ads and other scripts which are not Kirka related
-      if (adblocker && BLOCKED_DOMAINS.has(host))
-        return callback({ cancel: true });
+        // Block ads and other scripts which are not Kirka related
+        if (adblocker && isBlocked(host)) return callback({ cancel: true });
 
-      if (DOMAINS.has(host)) {
-        // Swapper
-        if (swapper) {
+        if (swapper && DOMAINS.has(host)) {
           const fileName = pathname.split("/").pop();
-          if (fileName && (await swapFile(fileName)))
+          if (fileName && (await hasSwapFile(fileName)))
             return callback({
               redirectURL: `redline://local?asset=${encodeURIComponent(fileName)}`,
             });
         }
+      } catch (e) {
+        console.error("Request hook error:", e);
       }
 
-      return callback({});
+      callback({});
     },
   );
+
+  if (swapper) hasSwapFile = await createSwapper();
 };
