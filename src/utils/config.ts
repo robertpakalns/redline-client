@@ -1,6 +1,13 @@
-import { writeFile, mkdir, access } from "fs/promises";
-import { MAIN_DOMAIN } from "../constants/shared";
-import { readFileSync } from "fs";
+import { readFile, writeFile } from "fs/promises";
+import {
+  mkdirSync,
+  readFileSync,
+  watch,
+  writeFileSync,
+  type FSWatcher,
+} from "fs";
+import { DEFAULT_MENU_MODAL_KEY, MAIN_DOMAIN } from "../constants/shared";
+import { EventEmitter } from "events";
 import { homedir } from "os";
 import { join } from "path";
 
@@ -35,7 +42,16 @@ export interface IConfig {
   };
 }
 
+export type ConfigValue = string | boolean;
 export type ConfigType = string | object | boolean | undefined;
+
+export interface ConfigChangeEvent {
+  config: Readonly<IConfig>;
+  prev: Readonly<IConfig>;
+  changedKeys: string[];
+}
+
+export type ConfigChangeListener = (event: ConfigChangeEvent) => void;
 
 export const defaultConfig: IConfig = {
   client: {
@@ -60,7 +76,7 @@ export const defaultConfig: IConfig = {
     enable: false,
     content: {
       CloseModal: "Escape",
-      MenuModal: "F1",
+      MenuModal: DEFAULT_MENU_MODAL_KEY,
       Reload: "F5",
       Fullscreen: "F11",
       DevTools: "F12",
@@ -71,112 +87,245 @@ export const defaultConfig: IConfig = {
 export const configDir: string = join(homedir(), "Documents/RedlineClient");
 export const configPath: string = join(configDir, "config.json");
 
-const prepareConfig = async (): Promise<void> => {
-  await mkdir(configDir, { recursive: true });
+const normalizeConfig = (
+  raw: unknown,
+  schema: Record<string, any> = defaultConfig,
+): IConfig => {
+  const src =
+    raw && typeof raw === "object" ? (raw as Record<string, any>) : {};
+  const result: Record<string, any> = {};
 
-  try {
-    await access(configPath);
-  } catch {
-    await writeFile(configPath, JSON.stringify(defaultConfig, null, 2));
-  }
-};
-prepareConfig();
+  for (const key of Object.keys(schema)) {
+    const def = schema[key];
+    const val = src[key];
 
-export class Config {
-  private static instance: IConfig | null = null;
-  static file = configPath;
-  private config: IConfig;
-
-  constructor() {
-    if (Config.instance) this.config = Config.instance;
-    else {
-      try {
-        this.config = JSON.parse(readFileSync(Config.file, "utf8"));
-        this.fillConfig().catch(() => {});
-        this.cleanConfig().catch(() => {});
-        Config.instance = this.config;
-      } catch {
-        this.config = defaultConfig;
-        Config.instance = defaultConfig;
-        this.writeConfig().catch(() => {});
-      }
+    if (typeof def === "object" && def !== null) {
+      result[key] = normalizeConfig(val, def);
+    } else if (typeof val === typeof def) {
+      result[key] = val;
+    } else {
+      result[key] = def;
     }
   }
 
-  async writeConfig(obj: IConfig = this.config): Promise<void> {
-    await writeFile(Config.file, JSON.stringify(obj, null, 2));
+  return result as IConfig;
+};
+
+const diffConfig = (
+  prev: Record<string, any>,
+  next: Record<string, any>,
+  prefix = "",
+): string[] => {
+  const changed: string[] = [];
+
+  for (const key of Object.keys(next)) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    const a = prev?.[key];
+    const b = next[key];
+
+    if (typeof b === "object" && b !== null) {
+      changed.push(...diffConfig(a ?? {}, b, path));
+    } else if (a !== b) {
+      changed.push(path);
+    }
+  }
+
+  return changed;
+};
+
+const getByPath = (obj: Record<string, any>, key: string): ConfigType => {
+  let result: any = obj;
+  for (const k of key.split(".")) {
+    if (result == null || typeof result !== "object") return undefined;
+    result = result[k];
+  }
+
+  return result as ConfigType;
+};
+
+export const matchesKey = (
+  changedKeys: string[],
+  keyOrPrefix: string,
+): boolean =>
+  changedKeys.some((k) => k === keyOrPrefix || k.startsWith(`${keyOrPrefix}.`));
+
+export class Config {
+  static file = configPath;
+  private data: IConfig;
+  private emitter = new EventEmitter();
+  private writeQueue: Promise<void> = Promise.resolve();
+  private lastWritten = "";
+  private watcher: FSWatcher | null = null;
+  private reloadTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    mkdirSync(configDir, { recursive: true });
+    this.data = this.loadInitial();
+  }
+
+  private loadInitial(): IConfig {
+    try {
+      const raw = readFileSync(configPath, "utf8");
+      const parsed = JSON.parse(raw);
+      const normalized = normalizeConfig(parsed);
+      const serialized = JSON.stringify(normalized, null, 2);
+
+      if (JSON.stringify(parsed) !== JSON.stringify(normalized)) {
+        writeFileSync(configPath, serialized);
+      }
+      this.lastWritten = serialized;
+      return normalized;
+    } catch {
+      const initial = structuredClone(defaultConfig);
+      const serialized = JSON.stringify(initial, null, 2);
+      try {
+        writeFileSync(configPath, serialized);
+      } catch (err) {
+        console.error("Failed to initialize config.json:", err);
+      }
+      this.lastWritten = serialized;
+
+      return initial;
+    }
+  }
+
+  private enqueueWrite(snapshot: IConfig): Promise<void> {
+    const serialized = JSON.stringify(snapshot, null, 2);
+    this.lastWritten = serialized;
+    this.writeQueue = this.writeQueue
+      .then(() => writeFile(configPath, serialized))
+      .catch((err) => console.error("Failed to write config.json:", err));
+
+    return this.writeQueue;
+  }
+
+  private emitChange(
+    prev: IConfig,
+    next: IConfig,
+    changedKeys: string[],
+  ): void {
+    this.emitter.emit("change", {
+      config: next,
+      prev,
+      changedKeys,
+    } satisfies ConfigChangeEvent);
   }
 
   get(key: string): ConfigType {
-    const keys = key.split(".");
-    let result: any = this.config;
-
-    for (const k of keys) {
-      if (result == null || typeof result !== "object") return undefined;
-      result = result[k];
-    }
-
-    return result as ConfigType;
+    return getByPath(this.data, key);
   }
 
   getAll(): Readonly<IConfig> {
-    return this.config;
+    return this.data;
   }
 
-  set(key: string, value: string | boolean): void {
+  set(key: string, value: ConfigValue): Promise<void> {
+    const next = structuredClone(this.data);
     const keys = key.split(".");
     const lastKey = keys.pop();
+    if (!lastKey) return Promise.resolve();
 
-    let result: any = this.config;
+    let target: any = next;
     for (const k of keys) {
-      if (typeof result[k] !== "object" || result[k] === null) result[k] = {};
-      result = result[k];
+      if (typeof target[k] !== "object" || target[k] === null) target[k] = {};
+      target = target[k];
     }
-    result[lastKey!] = value;
+    target[lastKey] = value;
 
-    this.writeConfig();
+    const normalized = normalizeConfig(next);
+    const changedKeys = diffConfig(this.data, normalized);
+    if (changedKeys.length === 0) return Promise.resolve();
+
+    const prev = this.data;
+    this.data = normalized;
+    this.emitChange(prev, normalized, changedKeys);
+
+    return this.enqueueWrite(normalized);
   }
 
-  async default(): Promise<void> {
-    this.config = defaultConfig;
-    await this.writeConfig();
+  default(): Promise<void> {
+    const next = structuredClone(defaultConfig);
+    const changedKeys = diffConfig(this.data, next);
+    if (changedKeys.length === 0) return Promise.resolve();
+
+    const prev = this.data;
+    this.data = next;
+    this.emitChange(prev, next, changedKeys);
+
+    return this.enqueueWrite(next);
   }
 
-  // Fills the config with default values if missing
-  private async fillConfig(
-    source: Record<string, any> = defaultConfig,
-    target: Record<string, any> = this.config,
-  ): Promise<void> {
-    const originalConfig = JSON.stringify(target);
-
-    for (const key in source) {
-      const s = source[key];
-      const t = target[key];
-
-      if (typeof s === "object" && s !== null) {
-        if (typeof t !== "object" || t === null) target[key] = {};
-        this.fillConfig(s, target[key]);
-      } else if (t === undefined) target[key] = s;
-    }
-
-    if (originalConfig !== JSON.stringify(target))
-      await this.writeConfig(target as IConfig);
+  onChange(listener: ConfigChangeListener): () => void {
+    this.emitter.on("change", listener);
+    return () => this.emitter.off("change", listener);
   }
 
-  // Cleans the config from unregistered values
-  private async cleanConfig(
-    source: Record<string, any> = defaultConfig,
-    target: Record<string, any> = this.config,
-  ): Promise<void> {
-    const originalConfig = JSON.stringify(target);
+  subscribe(
+    keyOrPrefix: string,
+    listener: (value: ConfigType, event: ConfigChangeEvent) => void,
+  ): () => void {
+    const wrapped: ConfigChangeListener = (event) => {
+      if (matchesKey(event.changedKeys, keyOrPrefix)) {
+        listener(getByPath(event.config, keyOrPrefix), event);
+      }
+    };
 
-    for (const key in target) {
-      if (!(key in source)) delete target[key];
-      else if (typeof source[key] === "object" && source[key] !== null)
-        this.cleanConfig(source[key], target[key]);
+    return this.onChange(wrapped);
+  }
+
+  startWatching(): void {
+    if (this.watcher) return;
+
+    try {
+      this.watcher = watch(configDir, (_, filename) => {
+        if (filename && filename !== "config.json") return;
+
+        if (this.reloadTimer) clearTimeout(this.reloadTimer);
+        this.reloadTimer = setTimeout(() => {
+          this.reloadTimer = null;
+          this.reloadFromDisk();
+        }, 120);
+      });
+    } catch (err) {
+      console.error("Failed to watch config directory:", err);
+    }
+  }
+
+  stopWatching(): void {
+    if (this.reloadTimer) {
+      clearTimeout(this.reloadTimer);
+      this.reloadTimer = null;
+    }
+    this.watcher?.close();
+    this.watcher = null;
+  }
+
+  private async reloadFromDisk(): Promise<void> {
+    let raw: string;
+    try {
+      raw = await readFile(configPath, "utf8");
+    } catch {
+      return;
     }
 
-    if (originalConfig !== JSON.stringify(target))
-      await this.writeConfig(target as IConfig);
+    if (raw === this.lastWritten) return;
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      // Keep the last known valid config while the user is mid-edit
+      return;
+    }
+
+    const next = normalizeConfig(parsed);
+    const changedKeys = diffConfig(this.data, next);
+    if (changedKeys.length === 0) return;
+
+    const prev = this.data;
+    this.data = next;
+    this.emitChange(prev, next, changedKeys);
   }
 }
+
+export const config = new Config();

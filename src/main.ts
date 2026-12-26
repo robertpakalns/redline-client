@@ -4,7 +4,12 @@ import {
   saveDialogModal,
   errorModal,
 } from "./utils/dialogs";
-import { Config, configPath, configDir, defaultConfig } from "./utils/config";
+import {
+  config,
+  configPath,
+  configDir,
+  type ConfigValue,
+} from "./utils/config";
 import { app, BrowserWindow, ipcMain, shell, protocol } from "electron";
 import { fromRoot, getIcon, getHost } from "./utils/functions";
 import { APP_INFO, CLIENT_VERSION } from "./constants/main";
@@ -40,7 +45,6 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 const { autoUpdater } = electronUpdater;
-const config = new Config();
 let mainWindow: BrowserWindow | null = null;
 
 const handleURL = (url: string): void => {
@@ -58,9 +62,9 @@ ipcMain.handle("shell-open-url", (_, url: string) => {
   } catch {}
 });
 ipcMain.handle("config-get-all", () => config.getAll());
-ipcMain.handle("config-set", (_, key: string, value: boolean) => {
-  config.set(key, value);
-});
+ipcMain.handle("config-set", (_, key: string, value: ConfigValue) =>
+  config.set(key, value),
+);
 ipcMain.handle(
   "read-userscripts-config",
   async (): Promise<string> =>
@@ -74,11 +78,6 @@ ipcMain.handle("update-userscripts-config", (_, content: string) => {
 });
 ipcMain.handle("get-app-info", () => APP_INFO);
 ipcMain.handle("get-analytics-data", () => analytics.getAllData());
-ipcMain.handle("get-menu-modal-key", (): string =>
-  (config.get("keybinding.enable") ?? true)
-    ? (config.get("keybinding.content.MenuModal") as string)
-    : defaultConfig.keybinding.content.MenuModal,
-);
 
 const createWindow = (initialURL: string): void => {
   mainWindow = new BrowserWindow({
@@ -180,14 +179,23 @@ app.on("ready", () => {
     }),
   );
 
-  ipcMain.on("toggle-drpc-join-button", (_, toggle) =>
+  config.startWatching();
+  config.subscribe("discord.joinButton", (toggle) =>
     drpc.setJoinButton(toggle),
   );
+  config.onChange(({ config: next, changedKeys }) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("config-changed", {
+        config: next,
+        changedKeys,
+      });
+    }
+  });
 
   // Import/export settings
   ipcMain.on("import-client-settings", () =>
     openDialogModal(async (file) =>
-      writeFile(Config.file, await readFile(file, "utf8")),
+      writeFile(configPath, await readFile(file, "utf8")),
     ),
   );
   ipcMain.on("export-client-settings", () =>
@@ -197,4 +205,7 @@ app.on("ready", () => {
   );
 });
 
-app.on("before-quit", () => analytics.setLastEntry());
+app.on("before-quit", () => {
+  config.stopWatching();
+  analytics.setLastEntry();
+});

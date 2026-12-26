@@ -2,12 +2,10 @@ import { protocol, net, WebContents } from "electron";
 import { mkdir, readdir, access } from "fs/promises";
 import { BLOCKED_DOMAINS } from "../constants/main";
 import { DOMAINS } from "../constants/shared";
-import { Config, configDir } from "./config";
+import { config, configDir } from "./config";
 import { join, resolve, sep } from "path";
 import { fromRoot } from "./functions";
 import { pathToFileURL } from "url";
-
-const config = new Config();
 
 // Resolve the path and make sure it stays inside the allowed directory
 export const resolveInside = (base: string, target: string): string | null => {

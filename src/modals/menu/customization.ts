@@ -1,5 +1,4 @@
 import { createEl } from "../../preload/preloadFunctions";
-import { updateFastCSS } from "../../preload/preload";
 import { config } from "../../preload/config";
 import { ipcRenderer } from "electron";
 
@@ -13,46 +12,40 @@ const createCustomizationSection = async (cont: HTMLElement): Promise<void> => {
   fastCSSURL.addEventListener("change", (e) =>
     config.set("fastCSS.url", (e.target as HTMLInputElement).value),
   );
-  fastCSSURL.value = config.get("fastCSS.url") as string;
 
   const fastCSSValue = cont.querySelector(
     "#fastCSSValue",
   ) as HTMLTextAreaElement;
-  fastCSSValue.addEventListener(
-    "input",
-    async (e) =>
-      await config.set("fastCSS.value", (e.target as HTMLInputElement).value),
+  fastCSSValue.addEventListener("input", (e) =>
+    config.set("fastCSS.value", (e.target as HTMLTextAreaElement).value),
   );
-  fastCSSValue.value = config.get("fastCSS.value") as string;
 
   const enableFastCSS = cont.querySelector(
     "#enableFastCSS",
   ) as HTMLInputElement;
 
-  for (const id of ["enableFastCSS", "fastCSSURL", "fastCSSValue"]) {
-    const eventType = id === "enableFastCSS" ? "change" : "input";
-    cont.querySelector(`#${id}`)?.addEventListener(eventType, () => {
-      updateFastCSS(
-        enableFastCSS.checked,
-        fastCSSURL.value,
-        fastCSSValue.value,
-      );
-    });
-  }
-
-  const toggleFastCSS = () => {
-    const checked = enableFastCSS?.checked;
-    fastCSSURL.disabled = !checked;
-    fastCSSValue.disabled = !checked;
-    fastCSSURL.classList.toggle("disabled", !checked);
-    fastCSSValue.classList.toggle("disabled", !checked);
+  const syncFastCSS = () => {
+    const { enable, url, value } = config.get("fastCSS") as {
+      enable: boolean;
+      url: string;
+      value: string;
+    };
+    enableFastCSS.checked = enable;
+    if (document.activeElement !== fastCSSURL) fastCSSURL.value = url;
+    if (document.activeElement !== fastCSSValue) fastCSSValue.value = value;
+    fastCSSURL.disabled = !enable;
+    fastCSSValue.disabled = !enable;
+    fastCSSURL.classList.toggle("disabled", !enable);
+    fastCSSValue.classList.toggle("disabled", !enable);
   };
 
-  toggleFastCSS();
-  enableFastCSS.addEventListener("change", toggleFastCSS);
+  syncFastCSS();
+  config.subscribe("fastCSS", syncFastCSS);
 
   // Keybinding
   const keybindingCont = cont.querySelector("#keybindingBody") as HTMLElement;
+  const keybindingInputs = new Map<string, HTMLInputElement>();
+
   const keybindingRow = (name: string, key: string): void => {
     const _inputChild = createEl("input", {
       type: "text",
@@ -61,9 +54,11 @@ const createCustomizationSection = async (cont: HTMLElement): Promise<void> => {
     _inputChild.addEventListener("keydown", async (e) => {
       e.preventDefault();
       _inputChild.value = e.code;
-      ipcRenderer.send("change-keybind", name, e.code);
+      ipcRenderer.send("keybind-just-changed", e.code);
       await config.set(`keybinding.content.${name}`, e.code);
     });
+
+    keybindingInputs.set(name, _inputChild);
 
     const _name = createEl("td", { textContent: name });
     const _input = createEl("td", {}, "", [_inputChild]);
@@ -85,18 +80,21 @@ const createCustomizationSection = async (cont: HTMLElement): Promise<void> => {
     "#keybindingTable",
   ) as HTMLElement;
 
-  const toggleKeybinding = () => {
-    const checked = _enableKeybinding.checked;
-    _keybindingTable.classList.toggle("disabled", !checked);
-    for (const item of Array.from(_keybindingTable.querySelectorAll("input")))
-      item.disabled = !checked;
+  const syncKeybinding = () => {
+    const { enable, content } = config.get("keybinding") as {
+      enable: boolean;
+      content: Record<string, string>;
+    };
+    _enableKeybinding.checked = enable;
+    _keybindingTable.classList.toggle("disabled", !enable);
+    for (const [name, input] of keybindingInputs) {
+      if (name in content) input.value = content[name];
+      input.disabled = !enable;
+    }
   };
 
-  toggleKeybinding();
-  _enableKeybinding.addEventListener("change", () => {
-    ipcRenderer.send("toggle-keybind-enable", _enableKeybinding.checked);
-    toggleKeybinding();
-  });
+  syncKeybinding();
+  config.subscribe("keybinding", syncKeybinding);
 };
 
 export default createCustomizationSection;

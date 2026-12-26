@@ -1,34 +1,72 @@
-import type { IConfig, ConfigType } from "../utils/config";
+import type { IConfig, ConfigType, ConfigValue } from "../utils/config";
 import { ipcRenderer } from "electron";
 
+export interface RendererConfigChange {
+  config: Readonly<IConfig>;
+  changedKeys: string[];
+}
+
+type ChangeListener = (event: RendererConfigChange) => void;
+
 let cache: IConfig;
-ipcRenderer.invoke("config-get-all").then((config: IConfig) => {
-  cache = config;
-});
+const listeners = new Set<ChangeListener>();
 
-const get = (key: string): ConfigType => {
-  return key.split(".").reduce((obj: any, k) => obj?.[k], cache);
-};
+const getByPath = (
+  obj: Record<string, any> | undefined,
+  key: string,
+): ConfigType => key.split(".").reduce((acc: any, k) => acc?.[k], obj);
 
-const set = async (key: string, value: string | boolean): Promise<void> => {
+const matchesKey = (changedKeys: string[], keyOrPrefix: string): boolean =>
+  changedKeys.some((k) => k === keyOrPrefix || k.startsWith(`${keyOrPrefix}.`));
+
+const ready: Promise<Readonly<IConfig>> = ipcRenderer
+  .invoke("config-get-all")
+  .then((initial: IConfig) => {
+    cache = initial;
+    return cache;
+  });
+
+ipcRenderer.on(
+  "config-changed",
+  (_, payload: { config: IConfig; changedKeys: string[] }) => {
+    cache = payload.config;
+    for (const listener of listeners) {
+      listener(payload);
+    }
+  },
+);
+
+const get = (key: string): ConfigType => getByPath(cache, key);
+
+const getAll = (): Readonly<IConfig> => cache;
+
+const set = async (key: string, value: ConfigValue): Promise<void> => {
   await ipcRenderer.invoke("config-set", key, value);
-  updateCache(key, value);
 };
 
-const updateCache = (key: string, value: any): void => {
-  const keys = key.split(".");
-  const last = keys.pop()!;
+const onChange = (listener: ChangeListener): (() => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
 
-  let target: any = cache;
+const subscribe = (
+  keyOrPrefix: string,
+  listener: (value: ConfigType, event: RendererConfigChange) => void,
+): (() => void) => {
+  const wrapped: ChangeListener = (event) => {
+    if (matchesKey(event.changedKeys, keyOrPrefix)) {
+      listener(getByPath(event.config, keyOrPrefix), event);
+    }
+  };
 
-  for (const k of keys) {
-    target = target[k];
-  }
-
-  target[last] = value;
+  return onChange(wrapped);
 };
 
 export const config = {
+  ready,
   get,
+  getAll,
   set,
+  onChange,
+  subscribe,
 };

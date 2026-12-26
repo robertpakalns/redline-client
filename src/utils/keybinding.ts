@@ -1,25 +1,21 @@
 import { app, BrowserWindow, ipcMain } from "electron";
-import { Config, defaultConfig } from "./config";
+import { config, defaultConfig } from "./config";
 
-const config = new Config();
+const resolveKeybinds = () => {
+  const enabled = (config.get("keybinding.enable") as boolean) ?? false;
+  return {
+    ...(enabled
+      ? (config.get(
+          "keybinding.content",
+        ) as typeof defaultConfig.keybinding.content)
+      : defaultConfig.keybinding.content),
+  };
+};
 
 const keybinding = (mainWindow: BrowserWindow): void => {
   const { webContents } = mainWindow;
 
-  let enabled = config.get("keybinding.enable") ?? true;
-
-  // An object of keybinds
-  let k = (
-    enabled
-      ? (config.get("keybinding.content") as Record<string, string>)
-      : defaultConfig.keybinding.content
-  ) as {
-    CloseModal: string;
-    MenuModal: string;
-    Reload: string;
-    Fullscreen: string;
-    DevTools: string;
-  };
+  let k = resolveKeybinds();
 
   const newSet = () =>
     new Set<string>([
@@ -33,27 +29,19 @@ const keybinding = (mainWindow: BrowserWindow): void => {
   let keySet = newSet();
   const justChanged = new Set<string>();
 
-  ipcMain.on("change-keybind", (_, key: keyof typeof k, value: string) => {
-    k[key] = value;
-    keySet = newSet();
-    justChanged.add(value);
+  const onJustChanged = (_: Electron.IpcMainEvent, code: string) => {
+    justChanged.add(code);
+  };
+  ipcMain.on("keybind-just-changed", onJustChanged);
 
-    if (key === "MenuModal")
-      mainWindow.webContents.send("new-menu-modal-key", value);
+  const unsubscribe = config.subscribe("keybinding", () => {
+    k = resolveKeybinds();
+    keySet = newSet();
   });
 
-  ipcMain.on("toggle-keybind-enable", (_, value: boolean) => {
-    enabled = value;
-
-    k = (
-      enabled
-        ? config.get("keybinding.content")
-        : defaultConfig.keybinding.content
-    ) as typeof k;
-
-    keySet = newSet();
-
-    mainWindow.webContents.send("new-menu-modal-key", k.MenuModal);
+  mainWindow.on("closed", () => {
+    unsubscribe();
+    ipcMain.off("keybind-just-changed", onJustChanged);
   });
 
   webContents.on("before-input-event", (e, input) => {

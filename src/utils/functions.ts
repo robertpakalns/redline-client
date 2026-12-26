@@ -1,9 +1,7 @@
 import { app, nativeImage, type NativeImage } from "electron";
 import { DOMAINS, MAIN_DOMAIN } from "../constants/shared";
-import { Config } from "./config";
+import { config } from "./config";
 import { join } from "path";
-
-const config = new Config();
 
 // Project root path
 export const fromRoot = (path: string): string => join(app.getAppPath(), path);

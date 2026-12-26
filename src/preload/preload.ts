@@ -16,7 +16,7 @@ import { createEl } from "../preload/preloadFunctions";
 import { ipcRenderer, contextBridge, webFrame } from "electron";
 import { manageFriendsPage } from "./friends";
 import MenuModal from "../modals/menu/script";
-import { DOMAINS } from "../constants/shared";
+import { DEFAULT_MENU_MODAL_KEY, DOMAINS } from "../constants/shared";
 import { DOMWatcher } from "./domWatcher";
 
 import modalStylesString from "../../js-dist/modalStyles.css?raw";
@@ -34,9 +34,7 @@ const appendStyles = (): void => {
   modalStyles.innerHTML = modalStylesString;
 
   const clientStyles = createEl("style");
-  clientStyles.innerHTML =
-    clientStylesString +
-    `.clientModalHint { display: ${config.get("interface.modalHint") ? "block" : "none"} }`;
+  clientStyles.innerHTML = clientStylesString;
 
   const fastCSSStyles = createEl("style", { id: "fastCSSStyles" });
   const fastCSSLink = createEl("link", {
@@ -64,8 +62,19 @@ window.addEventListener("DOMContentLoaded", async () => {
     createHTML: (html: string) => html,
   });
 
+  await config.ready;
+
   backToKirka();
   appendStyles();
+
+  config.subscribe("fastCSS", (val) => {
+    const { enable, url, value } = val as {
+      enable: boolean;
+      url: string;
+      value: string;
+    };
+    updateFastCSS(enable, url, value);
+  });
 
   if (!DOMAINS.has(window.location.host)) return;
 
@@ -106,10 +115,22 @@ window.addEventListener("DOMContentLoaded", async () => {
   });
 
   // Modal hint
-  const menuModalKey = await ipcRenderer.invoke("get-menu-modal-key");
+  const getMenuModalKey = (): string =>
+    config.get("keybinding.enable")
+      ? (config.get("keybinding.content.MenuModal") as string)
+      : DEFAULT_MENU_MODAL_KEY;
+
   const _hint = createEl("div", { id: "clientModalHint" }, "", [
-    `Press ${menuModalKey} to open menu`,
+    `Press ${getMenuModalKey()} to open menu`,
   ]);
+  _hint.style.display = config.get("interface.modalHint") ? "block" : "none";
+
+  config.subscribe("interface.modalHint", (val) => {
+    _hint.style.display = val ? "block" : "none";
+  });
+  config.subscribe("keybinding", () => {
+    _hint.textContent = `Press ${getMenuModalKey()} to open menu`;
+  });
 
   // Observers: each container gets its own scoped observer
   new DOMWatcher(app)
@@ -149,12 +170,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   consoleObserver.observe(overlay!, { childList: true, subtree: true });
 });
 
-export const toggleMenuModal = (toggle: boolean): void => {
-  const hintCont = document.getElementById("clientModalHint");
-  if (hintCont) hintCont.style.display = toggle ? "block" : "none";
-};
-
-export const updateFastCSS = (
+const updateFastCSS = (
   enable: boolean,
   url: string,
   value: string,
@@ -211,8 +227,4 @@ ipcRenderer.on("toggle-window", (_, modal) => {
     document.getElementById(modal)?.classList.toggle("open");
     document.exitPointerLock();
   }
-});
-ipcRenderer.on("new-menu-modal-key", (_, key: string): void => {
-  const hint = document.getElementById("clientModalHint");
-  if (hint) hint.textContent = `Press ${key} to open menu`;
 });

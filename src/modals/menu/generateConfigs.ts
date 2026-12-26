@@ -1,8 +1,6 @@
 import { createEl, popup } from "../../preload/preloadFunctions";
 import settingsJson from "../../../assets/settings.json";
-import { toggleMenuModal } from "../../preload/preload";
 import { config } from "../../preload/config";
-import { ipcRenderer } from "electron";
 
 type RequiresType = "restart" | "refresh" | null;
 
@@ -74,6 +72,10 @@ export const generateConfigs = async (): Promise<void> => {
         await config.set(el.config, (e.target as HTMLInputElement).checked);
         sendNotification(el.requires as RequiresType);
       });
+      const checkbox = configCont;
+      config.subscribe(el.config, (val) => {
+        checkbox.checked = val as boolean;
+      });
     } else if (el.type === "select") {
       configCont = createEl("select", {}, "", []) as HTMLSelectElement;
       configCont.addEventListener("change", async (e) => {
@@ -89,21 +91,14 @@ export const generateConfigs = async (): Promise<void> => {
 
         configCont.value = config.get(el.config) as string;
       }
+      const select = configCont;
+      config.subscribe(el.config, (val) => {
+        select.value = val as string;
+      });
     } else {
       configCont = createEl("div", {}, "", []);
     }
 
     appendConfig(el, configCont);
   }
-
-  // Toggle
-  document.getElementById("drpcJoinButton")?.addEventListener("change", (e) => {
-    ipcRenderer.send(
-      "toggle-drpc-join-button",
-      (e.target as HTMLInputElement).checked,
-    );
-  });
-  document.getElementById("modalHint")?.addEventListener("change", (e) => {
-    toggleMenuModal((e.target as HTMLInputElement).checked);
-  });
 };
