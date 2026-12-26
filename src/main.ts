@@ -42,12 +42,10 @@ protocol.registerSchemesAsPrivileged([
 const { autoUpdater } = electronUpdater;
 const config = new Config();
 let mainWindow: BrowserWindow | null = null;
-let lastURL: string | null = null;
 
 const handleURL = (url: string): void => {
-  lastURL = url;
-  drpc.setStatus(lastURL);
-  analytics.setEntry(lastURL);
+  drpc.setStatus(url);
+  analytics.setEntry(url);
 };
 
 ipcMain.handle("open-from-path", (_, path: string) => {
@@ -95,7 +93,6 @@ const createWindow = (initialURL: string): void => {
 
   mainWindow.maximize();
   mainWindow.setMenu(null);
-  mainWindow.loadURL(initialURL);
   mainWindow.setFullScreen(config.get("client.fullscreen") as boolean);
   mainWindow.on("page-title-updated", (e) => e.preventDefault());
 
@@ -104,16 +101,17 @@ const createWindow = (initialURL: string): void => {
   const { webContents } = mainWindow;
   ipcMain.on("update-url", (e) => e.reply("update-url", webContents.getURL()));
   webContents.on("will-prevent-unload", (e) => e.preventDefault());
-  webContents.on("did-navigate-in-page", (_, url) => {
+  webContents.on("did-navigate-in-page", (_, url, isMainFrame) => {
+    if (!isMainFrame) return;
     webContents.send("update-url", url);
     handleURL(url);
   });
   webContents.on("did-navigate", (_, url) => handleURL(url));
-  webContents.on("did-finish-load", () => handleURL(webContents.getURL()));
   webContents.on("did-fail-load", (_, code, __, ___, isMainFrame) => {
     if (isMainFrame && code === -105) errorModal(code); // ERR_NAME_NOT_RESOLVED
   });
 
+  mainWindow.loadURL(initialURL);
   keybinding(mainWindow);
   swapper(webContents).catch((e) => console.error("Swapper error:", e));
   userscripts(webContents);
@@ -197,12 +195,6 @@ app.on("ready", () => {
       writeFile(file, await readFile(configPath)),
     ),
   );
-
-  // Save last URL
-  mainWindow!.on("close", () => {
-    if (mainWindow && mainWindow.webContents)
-      lastURL = mainWindow.webContents.getURL();
-  });
 });
 
 app.on("before-quit", () => analytics.setLastEntry());
