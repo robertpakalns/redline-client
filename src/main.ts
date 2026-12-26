@@ -114,8 +114,8 @@ const createWindow = (initialURL: string): void => {
   });
   webContents.on("did-navigate", (_, url) => handleURL(url));
   webContents.on("did-finish-load", () => handleURL(webContents.getURL()));
-  webContents.on("did-fail-load", (_, code) => {
-    if (code === -105) errorModal(code); // ERR_NAME_NOT_RESOLVED
+  webContents.on("did-fail-load", (_, code, __, ___, isMainFrame) => {
+    if (isMainFrame && code === -105) errorModal(code); // ERR_NAME_NOT_RESOLVED
   });
 
   keybinding(mainWindow);
