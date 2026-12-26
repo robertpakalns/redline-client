@@ -117,9 +117,15 @@ impl Worker {
             }
             Command::Report(reply) => {
                 let offset = self.time_offset_millis;
+                let pending = self.last_entry.as_ref().map(|last| {
+                    let duration = Instant::now()
+                        .saturating_duration_since(last.instant)
+                        .as_millis() as i64;
+                    (last.id, duration + self.unregistered_duration)
+                });
                 let report = self
                     .connection()
-                    .and_then(|conn| prepare_data(conn, offset));
+                    .and_then(|conn| prepare_data(conn, offset, pending));
                 let _ = reply.send(report);
             }
         }
@@ -266,18 +272,29 @@ pub fn get_all_data() -> napi::Result<AsyncTask<ReportTask>> {
     Ok(AsyncTask::new(ReportTask(rx)))
 }
 
-fn prepare_data(conn: &Connection, offset: i64) -> napi::Result<AnalyticsReport> {
+fn prepare_data(
+    conn: &Connection,
+    offset: i64,
+    pending: Option<(i64, i64)>,
+) -> napi::Result<AnalyticsReport> {
     let mut stmt = conn
-        .prepare("SELECT host, path, duration, timestamp FROM entries")
+        .prepare("SELECT id, host, path, duration, timestamp FROM entries")
         .map_err(napi_err)?;
 
     let entry_iter = stmt
         .query_map([], |row| {
+            let id: i64 = row.get(0)?;
+            let mut duration: i64 = row.get(3)?;
+            if let Some((pending_id, pending_duration)) = pending
+                && id == pending_id
+            {
+                duration += pending_duration;
+            }
             Ok(Entry {
-                host: row.get(0)?,
-                path: row.get(1)?,
-                duration: row.get(2)?,
-                timestamp: row.get(3)?,
+                host: row.get(1)?,
+                path: row.get(2)?,
+                duration,
+                timestamp: row.get(4)?,
             })
         })
         .map_err(napi_err)?;

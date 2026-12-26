@@ -36,6 +36,18 @@ class MenuModal extends Modal {
     );
     createSettingsSection(defaultSection as HTMLElement);
 
+    let wasOpen = this.cont.classList.contains("open");
+    new MutationObserver(() => {
+      const isOpen = this.cont.classList.contains("open");
+      if (isOpen && !wasOpen) {
+        const analyticsDiv = this.cont.querySelector(
+          "#menuMainContent > div[name='analyticsSection'].active",
+        ) as HTMLElement | null;
+        if (analyticsDiv) createAnalyticsSection(analyticsDiv);
+      }
+      wasOpen = isOpen;
+    }).observe(this.cont, { attributes: true, attributeFilter: ["class"] });
+
     for (const item of Array.from(this.cont.querySelectorAll(".sideBarItem")))
       item.addEventListener("click", (e) => {
         const activeDiv = this.cont.querySelector(".mainContentBlock.active");
