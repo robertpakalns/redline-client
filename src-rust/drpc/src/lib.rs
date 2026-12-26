@@ -6,7 +6,7 @@ use std::{
     process,
     sync::{LazyLock, Mutex},
     thread::{sleep, spawn},
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 #[cfg(windows)]
@@ -22,6 +22,7 @@ type Pipe = File;
 #[cfg(unix)]
 type Pipe = UnixStream;
 
+#[derive(Clone)]
 struct Drpc {
     start_ts: u64,
     join_btn: bool,
@@ -29,11 +30,6 @@ struct Drpc {
     state: String,
     details: String,
     join_url: String,
-
-    #[cfg(windows)]
-    pipe: File,
-    #[cfg(unix)]
-    pipe: UnixStream,
 
     pid: u32,
     version_text: String,
@@ -96,16 +92,12 @@ fn send_packet(pipe: &mut Pipe, opcode: u32, json: &str) -> std::io::Result<()> 
     pipe.write_all(&p)
 }
 
-fn connect_to_discord() -> std::io::Result<Pipe> {
+fn open_pipe() -> std::io::Result<Pipe> {
     #[cfg(windows)]
     {
         for i in 0..=10 {
             let pipe_path = format!(r"\\?\pipe\discord-ipc-{}", i);
-            if let Ok(mut pipe) = OpenOptions::new().read(true).write(true).open(&pipe_path) {
-                let handshake = format!(r#"{{ "v": 1, "client_id": "{CLIENT_ID}" }}"#);
-                send_packet(&mut pipe, 0, &handshake)?;
-                let mut buf = [0u8; 1024];
-                let _ = pipe.read(&mut buf);
+            if let Ok(pipe) = OpenOptions::new().read(true).write(true).open(&pipe_path) {
                 return Ok(pipe);
             }
         }
@@ -136,13 +128,7 @@ fn connect_to_discord() -> std::io::Result<Pipe> {
         }
 
         for pipe_path in paths {
-            if let Ok(mut pipe) = UnixStream::connect(&pipe_path) {
-                let handshake = format!(r#"{{"v": 1, "client_id": "{CLIENT_ID}"}}"#);
-                send_packet(&mut pipe, 0, &handshake)?;
-
-                let mut buf = [0u8; 1024];
-                let _ = pipe.read(&mut buf);
-
+            if let Ok(pipe) = UnixStream::connect(&pipe_path) {
                 return Ok(pipe);
             }
         }
@@ -154,30 +140,68 @@ fn connect_to_discord() -> std::io::Result<Pipe> {
     ))
 }
 
-fn spawn_activity_updater() {
-    spawn(|| {
-        let mut last_update = 0;
-        loop {
-            sleep(Duration::from_millis(500));
-            let Ok(mut instance) = INSTANCE.lock() else {
-                return;
-            };
-            let Some(drpc) = instance.as_mut() else {
-                return;
-            };
+fn connect_to_discord() -> std::io::Result<Pipe> {
+    let mut pipe = open_pipe()?;
+    #[cfg(unix)]
+    {
+        let timeout = Some(Duration::from_secs(5));
+        pipe.set_read_timeout(timeout)?;
+        pipe.set_write_timeout(timeout)?;
+    }
+    let handshake = format!(r#"{{"v": 1, "client_id": "{CLIENT_ID}"}}"#);
+    send_packet(&mut pipe, 0, &handshake)?;
+    read_response(&mut pipe)?;
 
-            let now = get_timestamp();
-            let elapsed = now.saturating_sub(last_update);
-            if elapsed >= 20 || (drpc.pending && elapsed >= 2) {
-                if update_activity(drpc).is_err() {
-                    *instance = None;
-                    return;
+    Ok(pipe)
+}
+
+// Consume the complete reply so Discord's outgoing buffer cannot fill up.
+fn read_response(pipe: &mut Pipe) -> std::io::Result<()> {
+    let mut opcode = [0; 4];
+    let mut length = [0; 4];
+    pipe.read_exact(&mut opcode)?;
+    pipe.read_exact(&mut length)?;
+    let len = u32::from_le_bytes(length);
+    if u32::from_le_bytes(opcode) != 1 || len > 1024 * 1024 {
+        return Err(std::io::ErrorKind::InvalidData.into());
+    }
+    let mut body = vec![0; len as usize];
+
+    pipe.read_exact(&mut body)
+}
+
+fn activity_updater() {
+    loop {
+        if let Ok(mut pipe) = connect_to_discord() {
+            let mut last_update: Option<Instant> = None;
+            loop {
+                // Keep all pipe I/O outside the lock used by Electron.
+                let snapshot = {
+                    let Ok(mut instance) = INSTANCE.lock() else {
+                        return;
+                    };
+                    let Some(drpc) = instance.as_mut() else {
+                        return;
+                    };
+                    let interval = Duration::from_secs(if drpc.pending { 2 } else { 20 });
+                    if last_update.is_none_or(|last| last.elapsed() >= interval) {
+                        drpc.pending = false;
+                        Some(drpc.clone())
+                    } else {
+                        None
+                    }
+                };
+                if let Some(activity) = snapshot {
+                    if update_activity(&mut pipe, &activity).is_err() {
+                        break;
+                    }
+                    last_update = Some(Instant::now());
                 }
-                last_update = now;
-                drpc.pending = false;
+                sleep(Duration::from_millis(500));
             }
         }
-    });
+        sleep(Duration::from_secs(5));
+    }
 }
 
 #[napi]
@@ -187,16 +211,7 @@ pub fn init(join_btn: bool, initial_url: String, version: String) -> Result<()> 
         return Ok(());
     }
 
-    let pipe = match connect_to_discord() {
-        Ok(pipe) => pipe,
-        Err(_) => {
-            // Skip if not connected
-            return Ok(());
-        }
-    };
-
     let mut drpc = Drpc {
-        pipe,
         start_ts: get_timestamp(),
         join_btn,
         pending: false,
@@ -207,10 +222,9 @@ pub fn init(join_btn: bool, initial_url: String, version: String) -> Result<()> 
         version_text: format!("Redline Client v{}", version),
     };
     set_status_internal(&mut drpc, &initial_url)?;
-    update_activity(&mut drpc).map_err(napi_err)?;
 
     *instance = Some(drpc);
-    spawn_activity_updater();
+    spawn(activity_updater);
 
     Ok(())
 }
@@ -261,7 +275,6 @@ pub fn set_status(url: String) -> Result<()> {
     let mut instance = INSTANCE.lock().map_err(napi_err)?;
 
     let Some(drpc) = instance.as_mut() else {
-        // Skip if not connected
         return Ok(());
     };
 
@@ -272,7 +285,7 @@ pub fn set_status(url: String) -> Result<()> {
     Ok(())
 }
 
-fn update_activity(drpc: &mut Drpc) -> std::io::Result<()> {
+fn update_activity(pipe: &mut Pipe, drpc: &Drpc) -> std::io::Result<()> {
     let mut buttons = vec![(
         "Download Client".to_string(),
         "https://tricko.pro/redline".to_string(),
@@ -322,7 +335,8 @@ fn update_activity(drpc: &mut Drpc) -> std::io::Result<()> {
         get_timestamp(),
     );
 
-    send_packet(&mut drpc.pipe, 1, &json)
+    send_packet(pipe, 1, &json)?;
+    read_response(pipe)
 }
 
 #[napi]

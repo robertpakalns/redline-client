@@ -182,7 +182,7 @@ app.on("ready", () => {
   ipcMain.on("relaunch", () =>
     confirmAction("Are you sure you want to relaunch the application?", () => {
       app.relaunch();
-      app.exit();
+      app.quit();
     }),
   );
 
