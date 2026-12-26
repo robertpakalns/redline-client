@@ -75,7 +75,7 @@ class MenuModal extends Modal {
     ) as HTMLAnchorElement[])
       el.addEventListener("click", async (e) => {
         e.preventDefault();
-        await ipcRenderer.invoke("shell-open-external", el.href);
+        await ipcRenderer.invoke("shell-open-url", el.href);
       });
 
     for (const el of Array.from(this.cont.querySelectorAll(".copy")))

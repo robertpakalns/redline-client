@@ -76,7 +76,7 @@ export const setTrickoLink = (cont: HTMLElement): void => {
   copiedNode.addEventListener("click", async () => {
     const playerID = encodeURIComponent(idCont.innerHTML.replace("#", ""));
     const trickoLink = `https://tricko.pro/kirka/player/${playerID}`;
-    await ipcRenderer.invoke("shell-open-external", trickoLink);
+    await ipcRenderer.invoke("shell-open-url", trickoLink);
   });
 
   bottomCont.prepend(copiedNode);
@@ -99,7 +99,7 @@ export const changeSocLinks = (cont: HTMLElement): void => {
   });
   discordButton.querySelector("svg")!.replaceWith(discordButtonImg);
   discordButton.onclick = () =>
-    ipcRenderer.invoke("shell-open-external", DISCORD_LINK);
+    ipcRenderer.invoke("shell-open-url", DISCORD_LINK);
 
   btns[0].replaceWith(discordButton);
 
@@ -111,7 +111,7 @@ export const changeSocLinks = (cont: HTMLElement): void => {
   });
   trickoButton.querySelector("svg")!.replaceWith(trickoButtonImg);
   trickoButton.onclick = () =>
-    ipcRenderer.invoke("shell-open-external", REDLINE_TRICKO_PAGE);
+    ipcRenderer.invoke("shell-open-url", REDLINE_TRICKO_PAGE);
 
   const texts = Array.from(
     trickoButton.querySelector(".text-soc")!.children,

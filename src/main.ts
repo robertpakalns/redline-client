@@ -54,9 +54,11 @@ ipcMain.handle("open-from-path", (_, path: string) => {
   const target = resolveInside(configDir, path);
   return target ? shell.openPath(target) : "Invalid path";
 });
-ipcMain.handle("shell-open-external", (_, url: string) =>
-  shell.openExternal(url),
-);
+ipcMain.handle("shell-open-url", (_, url: string) => {
+  try {
+    if (new URL(url).protocol === "https:") shell.openExternal(url);
+  } catch {}
+});
 ipcMain.handle("config-get-all", () => {
   return config.getAll();
 });
