@@ -6,13 +6,13 @@ pub fn parse_url(url: &str) -> Result<(String, Option<u16>, String, String, Stri
     };
 
     let after_scheme = url
-        .splitn(2, "://")
-        .nth(1)
+        .split_once("://")
+        .map(|x| x.1)
         .ok_or("Invalid URL: missing scheme")?;
 
     let host_end_idx = after_scheme
         .find(|c| c == '/' || c == '?' || c == '#')
-        .unwrap_or_else(|| after_scheme.len());
+        .unwrap_or(after_scheme.len());
 
     let host_port = &after_scheme[..host_end_idx];
     if host_port.is_empty() {

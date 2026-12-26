@@ -43,7 +43,7 @@ struct Drpc {
 
 static INSTANCE: LazyLock<Mutex<Option<Arc<Mutex<Drpc>>>>> = LazyLock::new(|| Mutex::new(None));
 
-const CLIENT_ID: &'static str = "1385893715519864933";
+const CLIENT_ID: &str = "1385893715519864933";
 static STATIC_LINKS: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| {
     HashMap::from([
         ("/", "Viewing main lobby"),
@@ -224,7 +224,7 @@ pub fn init(join_btn: bool, initial_url: String, version: String) {
 }
 
 fn set_status_internal(drpc: &mut Drpc, url: &str) -> Result<()> {
-    let (host, _, path, _, _) = parse_url(&url).map_err(napi_err).unwrap();
+    let (host, _, path, _, _) = parse_url(url).map_err(napi_err).unwrap();
 
     drpc.state = if path.starts_with("/games") {
         let server = path

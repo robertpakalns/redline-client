@@ -28,7 +28,7 @@ static UNREGISTERED_DOMAIN_DURATION: AtomicI64 = AtomicI64::new(0);
 static TIME_OFFSET_MILLIS: AtomicI64 = AtomicI64::new(0);
 
 const MILLIS_PER_DAY: i64 = 86_400_000;
-const ALLOWED_DOMAINS: [&'static str; 5] = [
+const ALLOWED_DOMAINS: [&str; 5] = [
     "kirka.io",
     "snipers.io",
     "ask101math.com",
@@ -269,9 +269,7 @@ fn prepare_data() -> napi::Result<AnalyticsReport> {
             if let Some((region, id)) = extract_region_and_id(&entry.path) {
                 unique_ids.insert(id.clone());
 
-                let ids = region_id_tracker
-                    .entry(region.clone())
-                    .or_insert_with(HashSet::new);
+                let ids = region_id_tracker.entry(region.clone()).or_default();
                 if ids.insert(id.clone()) {
                     *entries_per_region.entry(region.clone()).or_insert(0) += 1;
                 }
@@ -289,7 +287,7 @@ fn prepare_data() -> napi::Result<AnalyticsReport> {
         })
         .collect();
 
-    week_data.sort_by(|a, b| b.date.cmp(&a.date));
+    week_data.sort_by_key(|a| std::cmp::Reverse(a.date));
     week_data.truncate(7);
 
     Ok(AnalyticsReport {
