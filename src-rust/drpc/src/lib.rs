@@ -69,6 +69,7 @@ static STATIC_LINKS: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::n
         ("/quests/hourly", "Viewing hourly quests"),
         ("/friends", "Viewing their friends"),
         ("/inventory", "Viewing their inventory"),
+        ("/daily-streak", "Viewing their daily streak"),
     ])
 });
 
