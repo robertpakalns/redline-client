@@ -62,16 +62,12 @@ const keybinding = (mainWindow: BrowserWindow): void => {
       webContents.toggleDevTools();
     }
 
-    if (
-      input.code !== k.CloseModal &&
-      input.code === "Escape" &&
-      input.type === "keyUp"
-    )
-      return webContents.send("toggle-window", "null");
-
     switch (input.code) {
       case k.CloseModal:
-        if (input.type === "keyUp") webContents.send("toggle-window", "null");
+        // Escape is handled on keyUp (pointer lock); other keys on keyDown,
+        // since a suppressed keyDown may prevent the keyUp from arriving
+        if (input.type === (input.code === "Escape" ? "keyUp" : "keyDown"))
+          webContents.send("toggle-window", "null");
         break;
       case k.MenuModal:
         webContents.send("toggle-window", "menuModal");
