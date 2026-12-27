@@ -250,6 +250,28 @@
         justify-content: space-between;
         align-items: center;
 
+        .userscriptControls {
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+            gap: 10px;
+
+            button {
+                height: 25px;
+                padding: 0 10px;
+                border-radius: 6px;
+                background: #00a1e440;
+
+                &:hover {
+                    background: #00a1e480;
+                }
+            }
+
+            input {
+                margin: 0;
+            }
+        }
+
         .upCont {
             display: flex;
             gap: 10px;

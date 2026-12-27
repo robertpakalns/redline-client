@@ -34,7 +34,7 @@ const appendUserscriptConfig = (
     ? createEl("div", {}, "category", [meta.category])
     : null;
 
-  const open = createEl("a", {}, "", ["Open"]);
+  const open = createEl("button", { type: "button" }, "", ["Open"]);
   open.addEventListener("click", () =>
     ipcRenderer.invoke("open-from-path", `${sh}/${meta.file}`),
   );
@@ -44,10 +44,14 @@ const appendUserscriptConfig = (
     : null;
 
   const upCont = testCont("upCont", [name, requires, category]);
-  const downCont = testCont("downCont", [description, authors, open]);
+  const downCont = testCont("downCont", [description, authors]);
 
   const leftCont = testCont("leftCont", [upCont, downCont]);
-  const cont = createEl("div", {}, "configCont", [leftCont!, configCont]);
+  const controls = createEl("div", {}, "userscriptControls", [
+    open,
+    configCont,
+  ]);
+  const cont = createEl("div", {}, "configCont", [leftCont!, controls]);
 
   parentCont?.appendChild(cont);
 };
