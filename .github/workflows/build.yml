@@ -37,8 +37,6 @@ jobs:
           fi
 
       - run: bun install --ignore-scripts
-      # - if: matrix.os == 'macos-latest'
-      #   run: bun install dmg-license # macOS only
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -47,11 +45,6 @@ jobs:
           for target in ${{ join(matrix.targets, ' ') }}; do
             rustup target add "$target"
           done
-
-      # - if: matrix.os == 'ubuntu-latest'
-      #   uses: taiki-e/install-action@v2
-      #   with:
-      #     tool: cross
 
       - if: contains(matrix.targets, 'aarch64-unknown-linux-gnu') # Ubuntu ARM64 only
         uses: awalsh128/cache-apt-pkgs-action@latest
@@ -68,13 +61,11 @@ jobs:
       - if: contains(matrix.targets, 'aarch64-apple-darwin') # macOS ARM64 only
         run: echo "RUSTFLAGS=-C link-arg=-undefined -C link-arg=dynamic_lookup" >> $GITHUB_ENV
 
-      - working-directory: ./src-rust
-        shell: bash
+      - shell: bash
         run: |
           for target in ${{ join(matrix.targets, ' ') }}; do
-              cd analytics && bunx napi build --target "$target" --release --platform --js false
-              cd ../drpc && bunx napi build --target "$target" --release --platform --js false
-              cd ..
+              bunx napi build --release --platform --no-js --target "$target" --cwd src-rust/analytics
+              bunx napi build --release --platform --no-js --target "$target" --cwd src-rust/drpc
           done
 
       - uses: softprops/action-gh-release@v3
