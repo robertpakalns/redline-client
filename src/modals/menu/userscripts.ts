@@ -1,7 +1,7 @@
 import { appendConfig, Setting, sendNotification } from "./generateConfigs";
 import { userscriptsSettings } from "../../constants/preload/settings";
+import type { IUserscripts, ScriptMeta } from "../../utils/userscripts";
 import { createEl } from "../../preload/preloadFunctions";
-import { ScriptMeta } from "../../utils/userscripts";
 import { ipcRenderer } from "electron";
 
 const data: Setting[] = userscriptsSettings;
@@ -57,13 +57,30 @@ const createUserscriptsSection = async () => {
   if (loaded) return;
   loaded = true;
 
+  let current: IUserscripts | undefined;
+  ipcRenderer.on("userscripts-config-changed", (_, config: IUserscripts) => {
+    if (JSON.stringify(current) === JSON.stringify(config)) return;
+    current = config;
+    renderUserscripts(config);
+  });
+
+  const raw = await ipcRenderer.invoke("read-userscripts-config");
+  if (current) return;
+  current = JSON.parse(raw) as IUserscripts;
+  renderUserscripts(current);
+};
+
+const renderUserscripts = (userScriptsConfig: IUserscripts): void => {
+  document
+    .querySelector('div[name="userscriptsSection"] > .settingsCont')!
+    .replaceChildren();
+  document.querySelector("#userscriptsCont")!.replaceChildren();
+  document.querySelector("#userstylesCont")!.replaceChildren();
+
   const updateConfig = async (): Promise<void> => {
     await ipcRenderer.invoke("update-userscripts-config", userScriptsConfig);
   };
 
-  const userScriptsConfig = JSON.parse(
-    await ipcRenderer.invoke("read-userscripts-config"),
-  );
   const { scripts, styles } = userScriptsConfig;
   userScriptsConfig.enableScripts ??= true;
   userScriptsConfig.enableStyles ??= true;
@@ -98,8 +115,6 @@ const createUserscriptsSection = async () => {
       cont!.innerText = "No .css files found";
       return;
     }
-
-    if (cont?.children.length !== 0) return;
 
     for (const key in obj) {
       const meta: ScriptMeta = {

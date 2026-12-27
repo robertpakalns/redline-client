@@ -13,7 +13,7 @@ export interface ScriptMeta {
   enabled: boolean;
 }
 
-interface IUserscripts {
+export interface IUserscripts {
   enableScripts: boolean;
   enableStyles: boolean;
   scripts: ScriptMeta[];
@@ -239,6 +239,9 @@ const reconcileStyles = async (webContents: WebContents): Promise<void> => {
   if (before !== JSON.stringify(data.styles)) {
     await writeFile(userScriptsPath, JSON.stringify(data, null, 2));
   }
+
+  if (!pageReady || webContents.isDestroyed()) return;
+  webContents.send("userscripts-config-changed", data);
 
   const desired = new Set(
     data.enableStyles ? files.filter((f) => data.styles[f] !== false) : [],
