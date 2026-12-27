@@ -30,7 +30,7 @@ export const settings = [
     type: "checkbox",
     config: "client.adblocker",
     section: "settings",
-    requires: "restart",
+    requires: "refresh",
   },
   {
     name: "Fullscreen",
@@ -92,7 +92,7 @@ export const settings = [
     type: "checkbox",
     config: "client.swapper",
     section: "customization",
-    requires: "restart",
+    requires: "refresh",
   },
   {
     id: "enableFastCSS",
