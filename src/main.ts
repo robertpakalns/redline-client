@@ -110,10 +110,10 @@ const createWindow = (initialURL: string): void => {
     if (isMainFrame && code === -105) errorModal(code); // ERR_NAME_NOT_RESOLVED
   });
 
+  userscripts(webContents);
   mainWindow.loadURL(initialURL);
   keybinding(mainWindow);
   swapper(webContents).catch((e) => console.error("Swapper error:", e));
-  userscripts(webContents);
 };
 
 if (config.get("client.fpsUncap")) {

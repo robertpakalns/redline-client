@@ -319,30 +319,25 @@ const watchStyles = (webContents: WebContents): void => {
   });
 };
 
-export const userscripts = async (webContents: WebContents): Promise<void> => {
-  await ensureConfigFile();
-  await prepareDirs();
-  await getUserScriptsFiles();
-  await setUserscripts(webContents);
+export const userscripts = (webContents: WebContents): void => {
+  enqueue(async () => {
+    await ensureConfigFile();
+    await prepareDirs();
+    if (!webContents.isDestroyed()) watchStyles(webContents);
+  });
 
-  webContents.on(
-    "did-start-navigation",
-    async (_, __, isInPlace, isMainFrame) => {
-      if (isMainFrame && !isInPlace) {
-        pageReady = false;
-        appliedStyles.clear();
-        await enqueue(async () => {
-          await getUserScriptsFiles();
-          await setUserscripts(webContents);
-        });
-      }
-    },
-  );
+  webContents.on("did-start-navigation", ({ isSameDocument, isMainFrame }) => {
+    if (!isMainFrame || isSameDocument) return;
+    pageReady = false;
+    appliedStyles.clear();
+    enqueue(async () => {
+      await getUserScriptsFiles();
+      await setUserscripts(webContents);
+    });
+  });
 
   webContents.on("did-finish-load", () => {
     pageReady = true;
     enqueue(() => reconcileStyles(webContents));
   });
-
-  watchStyles(webContents);
 };
