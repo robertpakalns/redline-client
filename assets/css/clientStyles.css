@@ -6,7 +6,7 @@
 /* Change logo on the main menu */
 /* Credits: PVT */
 img.logo#logo {
-    content: url("redline://local?path=assets/logo.png");
+    content: url("redline://local?path=assets/logo.webp");
     filter: drop-shadow(0 0 10px black);
     cursor: default;
     pointer-events: none;
