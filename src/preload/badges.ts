@@ -1,5 +1,10 @@
 import { createEl } from "../preload/preloadFunctions";
 
+interface BadgeMeta {
+  linked_at: string;
+  short_id: string;
+}
+
 const linkedBadge = (linkedTime: string): HTMLElement => {
   const img = createEl("img", {
     src: "redline://local?path=assets/icons/badges/linked.webp",
@@ -27,7 +32,7 @@ const addBadges = (cont: HTMLElement, shortId: string): void => {
   cont.appendChild(badgesCont);
 };
 
-let badgesMap: Map<string, any> = new Map();
+let badgesMap: Map<string, BadgeMeta> = new Map();
 
 // Returns true if loaded the data successfully
 export const getRedlineBadges = async (): Promise<boolean> => {
@@ -37,6 +42,7 @@ export const getRedlineBadges = async (): Promise<boolean> => {
 
     const data = await response.json();
     badgesMap = new Map(data.map((u: any) => [u.short_id, u]));
+    console.log(badgesMap);
 
     return true;
   } catch (err) {

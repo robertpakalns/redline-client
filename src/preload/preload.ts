@@ -170,11 +170,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   consoleObserver.observe(overlay!, { childList: true, subtree: true });
 });
 
-const updateFastCSS = (
-  enable: boolean,
-  url: string,
-  value: string,
-): void => {
+const updateFastCSS = (enable: boolean, url: string, value: string): void => {
   const fastCSSStyles = document.getElementById("fastCSSStyles");
   let fastCSSLink = document.getElementById(
     "fastCSSLink",

@@ -287,7 +287,13 @@ const roundedTopBar = (
   `M${x},${y + h} L${x},${y + r} Q${x},${y} ${x + r},${y} ` +
   `L${x + w - r},${y} Q${x + w},${y} ${x + w},${y + r} L${x + w},${y + h}`;
 
-export const lastWeekChart = (data: any[]): void => {
+interface DailyAnalytics {
+  date: number;
+  totalTimeSpent: number;
+  gameTimeSpent: number;
+}
+
+export const lastWeekChart = (data: DailyAnalytics[]): void => {
   const container = document.getElementById("lastWeekChart");
   if (!container) return;
   container.replaceChildren();
@@ -309,12 +315,12 @@ export const lastWeekChart = (data: any[]): void => {
   const layers = [
     {
       label: "In Client",
-      values: days.map((d) => d.totalTimeSpent as number),
+      values: days.map((d) => d.totalTimeSpent),
       widthRatio: 0.8,
     },
     {
       label: "In-Game",
-      values: days.map((d) => d.gameTimeSpent as number),
+      values: days.map((d) => d.gameTimeSpent),
       widthRatio: 0.6,
     },
   ];
