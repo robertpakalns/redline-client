@@ -27,7 +27,7 @@ Unofficial Electron client for Kirka.io
   </a>
 </p>
 
-## 📥 Download Client
+## Download Client
 
 1. Visit the [GitHub releases](https://github.com/robertpakalns/redline-client/releases/latest)
 2. Download the installer for your operating system:
@@ -36,11 +36,11 @@ Unofficial Electron client for Kirka.io
    - Linux: `.AppImage` or `.tar.gz`
 3. Run the installer
 
-## 🛡️ Client Safety
+## Client Safety
 
 This project is open-source. All Redline Client source code is publicly available in the [GitHub repository](https://github.com/robertpakalns/redline-client). All builds are executed via GitHub Actions. If you have concerns about the safety of your private information while using Redline Client, feel free to inspect the source code. Trust in the client is based on trust in the developer. [Privacy Policy](https://github.com/robertpakalns/redline-client/blob/main/PRIVACY.md)
 
-## 🔧 Default Keybinding
+## Default Keybinding
 
 | Key      | Action                 |
 | -------- | ---------------------- |
@@ -50,7 +50,7 @@ This project is open-source. All Redline Client source code is publicly availabl
 | `F11`    | Toggle Fullscreen Mode |
 | `F12`    | Toggle Developer Tools |
 
-## 🚀 Features
+## Features
 
 - Analytics
 - Changelog
@@ -75,11 +75,11 @@ This project is open-source. All Redline Client source code is publicly availabl
   - (Incoming) friend search
   - Tricko links in player modals
 
-## 🖼️ Menu Modal
+## Menu Modal
 
 To open the menu modal, press `F1`. You can change the key in the Menu Modal.
 
-## 🔄 Resource Swapper
+## Resource Swapper
 
 To use the swapper:
 
@@ -89,18 +89,18 @@ To use the swapper:
 4. Reload the client to apply changes
 5. [Example with Voxtulate Client (Extended Swapper)](https://github.com/robertpakalns/VoxtulateClient/wiki/Resource-Swapper)
 
-## 🔗 Deeplink
+## Deeplink
 
 Redline Client uses `redline:` protocol to open the client. For example, `redline://?url=path/to/page` opens the client with the page `https://kirka.io/path/to/page`. [Example with Voxtulate Client](https://github.com/robertpakalns/VoxtulateClient/wiki/Deeplinks).
 
-## 🧑‍💻 Credits
+## Credits
 
 - xip for Kirka.io
 - Voxtulate Client (robertpakalns) for core features
 - Juice Client (irrvlo) for additional features
 - PVT, CarrySheriff, and Lightbulb for the client assets
-- slavcp for enject
+- slavcp for enject (in earlier versions of the client)
 
-In partnership with Kirka.io clan [`ImOn_Smoko`](https://discord.gg/BBchaJvZVU)
+In partnership with Kirka.io clan [ImOn_Smoko](https://discord.gg/BBchaJvZVU)
 
 by robertpakalns
