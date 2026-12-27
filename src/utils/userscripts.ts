@@ -27,11 +27,29 @@ const defaultConfig: IUserscripts = {
 let userScripts: string[] = [];
 let userStyles: string[] = [];
 
-const extractMetadata = (content: string, file: string): ScriptMeta => {
-  const blockRegex =
-    /\/\/\s*==RedlineClientPlugin==([\s\S]*?)\/\/\s*==RedlineClientPlugin==/;
-  const match = content.match(blockRegex);
+const BLOCK_REGEX =
+  /^[ \t]*\/\/[ \t]*==RedlineClientPlugin==[ \t]*\r?\n([\s\S]*?)^[ \t]*\/\/[ \t]*==\/?RedlineClientPlugin==/m;
+const ATTR_REGEX = /^\/\/[ \t]*@([\w-]+)(?:[ \t]+(.*))?$/;
 
+export const parseHeader = (content: string): Record<string, string[]> => {
+  const attrs: Record<string, string[]> = {};
+  const match = content.replace(/^\uFEFF/, "").match(BLOCK_REGEX);
+  if (!match) return attrs;
+
+  for (const line of match[1].split(/\r?\n/)) {
+    const m = line.trim().match(ATTR_REGEX);
+    if (!m) continue;
+
+    const value = (m[2] ?? "").trim();
+    if (!value) continue;
+
+    (attrs[m[1].toLowerCase()] ??= []).push(value);
+  }
+
+  return attrs;
+};
+
+const extractMetadata = (content: string, file: string): ScriptMeta => {
   const meta: ScriptMeta = {
     file,
     name: file,
@@ -41,20 +59,12 @@ const extractMetadata = (content: string, file: string): ScriptMeta => {
     enabled: true,
   };
 
-  if (match) {
-    const lines = match[1].split("\n");
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (trimmed.startsWith("// @name"))
-        meta.name = trimmed.replace("// @name", "").trim();
-      if (trimmed.startsWith("// @description"))
-        meta.description = trimmed.replace("// @description", "").trim();
-      if (trimmed.startsWith("// @authors"))
-        meta.authors = trimmed.replace("// @authors", "").trim();
-      if (trimmed.startsWith("// @category"))
-        meta.category = trimmed.replace("// @category", "").trim();
-    }
-  }
+  const attrs = parseHeader(content);
+
+  meta.name = attrs.name?.[0] ?? meta.name;
+  meta.description = attrs.description?.[0] ?? meta.description;
+  meta.authors = attrs.authors?.[0] ?? meta.authors;
+  meta.category = attrs.category?.[0] ?? meta.category;
 
   return meta;
 };
