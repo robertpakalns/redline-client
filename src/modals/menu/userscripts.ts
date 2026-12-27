@@ -57,16 +57,21 @@ const appendUserscriptConfig = (
 };
 
 let loaded = false;
+let current: IUserscripts | undefined;
+
+ipcRenderer.on(
+  "userscripts-config-changed",
+  (_, config: IUserscripts, scriptsChanged: boolean) => {
+    if (scriptsChanged) sendNotification("refresh");
+    if (!loaded || JSON.stringify(current) === JSON.stringify(config)) return;
+    current = config;
+    renderUserscripts(config);
+  },
+);
+
 const createUserscriptsSection = async () => {
   if (loaded) return;
   loaded = true;
-
-  let current: IUserscripts | undefined;
-  ipcRenderer.on("userscripts-config-changed", (_, config: IUserscripts) => {
-    if (JSON.stringify(current) === JSON.stringify(config)) return;
-    current = config;
-    renderUserscripts(config);
-  });
 
   const raw = await ipcRenderer.invoke("read-userscripts-config");
   if (current) return;
@@ -105,7 +110,6 @@ const renderUserscripts = (userScriptsConfig: IUserscripts): void => {
       _checkbox.addEventListener("change", async (e) => {
         el.enabled = (e.target as HTMLInputElement).checked;
         await updateConfig();
-        sendNotification("refresh");
       });
 
       appendUserscriptConfig(el, _checkbox, "scripts", cont);
@@ -150,7 +154,6 @@ const renderUserscripts = (userScriptsConfig: IUserscripts): void => {
     setting: Setting,
     key: "enableScripts" | "enableStyles",
     contSelector: string,
-    notify: boolean,
   ): void => {
     const checkbox = createEl(
       "input",
@@ -174,15 +177,14 @@ const renderUserscripts = (userScriptsConfig: IUserscripts): void => {
       apply();
       userScriptsConfig[key] = checkbox.checked;
       await updateConfig();
-      if (notify) sendNotification("refresh");
     });
 
     appendConfig(setting, checkbox);
     apply();
   };
 
-  setupToggle(data[0], "enableScripts", "#userscriptsCont", true);
-  setupToggle(data[1], "enableStyles", "#userstylesCont", false);
+  setupToggle(data[0], "enableScripts", "#userscriptsCont");
+  setupToggle(data[1], "enableStyles", "#userstylesCont");
 };
 
 export default createUserscriptsSection;

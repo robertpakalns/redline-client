@@ -160,6 +160,17 @@ const getUserScriptsFiles = async (): Promise<void> => {
   }
 };
 
+const scriptState = ({ enableScripts, scripts }: IUserscripts): string =>
+  JSON.stringify([
+    enableScripts,
+    scripts
+      .filter((s) => s?.enabled)
+      .map((s) => s.file)
+      .sort(),
+  ]);
+
+let lastScriptState: string;
+
 const setUserscripts = async (webContents: WebContents): Promise<void> => {
   let data: IUserscripts;
   try {
@@ -169,7 +180,9 @@ const setUserscripts = async (webContents: WebContents): Promise<void> => {
     await writeFile(userScriptsPath, JSON.stringify(defaultConfig, null, 2));
   }
 
-  const { enableScripts, scripts } = handleConfig(data);
+  const config = handleConfig(data);
+  lastScriptState = scriptState(config);
+  const { enableScripts, scripts } = config;
   if (!enableScripts) return;
 
   for (const el of userScripts) {
@@ -241,7 +254,10 @@ const reconcileStyles = async (webContents: WebContents): Promise<void> => {
   }
 
   if (!pageReady || webContents.isDestroyed()) return;
-  webContents.send("userscripts-config-changed", data);
+  const state = scriptState(data);
+  const scriptsChanged = state !== lastScriptState;
+  lastScriptState = state;
+  webContents.send("userscripts-config-changed", data, scriptsChanged);
 
   const desired = new Set(
     data.enableStyles ? files.filter((f) => data.styles[f] !== false) : [],
