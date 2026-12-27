@@ -113,4 +113,11 @@ export const userscriptsSettings = [
     section: "userscripts",
     requires: "refresh",
   },
+  {
+    name: "Enable Userstyles",
+    description: "Applies the styles from the styles folder",
+    type: "checkbox",
+    config: "",
+    section: "userscripts",
+  },
 ] satisfies Setting[];

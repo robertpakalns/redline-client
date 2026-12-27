@@ -21,6 +21,7 @@ const appendUserscriptConfig = (
   configCont: HTMLElement,
   sh: string,
   parentCont: HTMLElement,
+  requiresRefresh = true,
 ): void => {
   const name = createEl("div", {}, "name", [meta.name]);
   const description = meta.description
@@ -38,7 +39,9 @@ const appendUserscriptConfig = (
     ipcRenderer.invoke("open-from-path", `${sh}/${meta.file}`),
   );
 
-  const requires = createEl("div", {}, "refresh", ["Requires page refresh"]);
+  const requires = requiresRefresh
+    ? createEl("div", {}, "refresh", ["Requires page refresh"])
+    : null;
 
   const upCont = testCont("upCont", [name, requires, category]);
   const downCont = testCont("downCont", [description, authors, open]);
@@ -61,7 +64,9 @@ const createUserscriptsSection = async () => {
   const userScriptsConfig = JSON.parse(
     await ipcRenderer.invoke("read-userscripts-config"),
   );
-  const { enable: userScriptsEnabled, scripts, styles } = userScriptsConfig;
+  const { scripts, styles } = userScriptsConfig;
+  userScriptsConfig.enableScripts ??= true;
+  userScriptsConfig.enableStyles ??= true;
 
   const userscriptsInit = (arr: ScriptMeta[]): void => {
     const cont = document.querySelector(`#userscriptsCont`) as HTMLElement;
@@ -113,52 +118,52 @@ const createUserscriptsSection = async () => {
       checkbox.addEventListener("change", async (e) => {
         obj[key] = (e.target as HTMLInputElement).checked;
         await updateConfig();
-        sendNotification("refresh");
       });
 
-      appendUserscriptConfig(meta, checkbox, "styles", cont);
+      appendUserscriptConfig(meta, checkbox, "styles", cont, false);
     }
   };
 
   userscriptsInit(scripts);
   userstylesInit(styles);
 
-  const userscriptsEnabled = createEl(
-    "input",
-    { type: "checkbox" },
-    "",
-    [],
-  ) as HTMLInputElement;
+  const setupToggle = (
+    setting: Setting,
+    key: "enableScripts" | "enableStyles",
+    contSelector: string,
+    notify: boolean,
+  ): void => {
+    const checkbox = createEl(
+      "input",
+      { type: "checkbox" },
+      "",
+      [],
+    ) as HTMLInputElement;
+    checkbox.checked = userScriptsConfig[key];
 
-  userscriptsEnabled!.checked = userScriptsEnabled;
-  userscriptsEnabled!.addEventListener("change", async (e) => {
-    toggleUserScripts();
-    userScriptsConfig.enable = (e.target as HTMLInputElement).checked;
-    await updateConfig();
-    sendNotification("refresh");
-  });
+    const apply = (): void => {
+      document
+        .querySelector(contSelector)
+        ?.classList.toggle("disabled", !checkbox.checked);
+      for (const item of Array.from(
+        document.querySelector(contSelector)!.querySelectorAll("input"),
+      ))
+        item.disabled = !checkbox.checked;
+    };
 
-  appendConfig(data[0], userscriptsEnabled);
+    checkbox.addEventListener("change", async () => {
+      apply();
+      userScriptsConfig[key] = checkbox.checked;
+      await updateConfig();
+      if (notify) sendNotification("refresh");
+    });
 
-  const toggleUserScripts = () => {
-    const checked = userscriptsEnabled?.checked;
-    document
-      .querySelector("#userscriptsCont")
-      ?.classList.toggle("disabled", !checked);
-    document
-      .querySelector("#userstylesCont")
-      ?.classList.toggle("disabled", !checked);
-    for (const item of Array.from(
-      document.querySelector("#userscriptsCont")!.querySelectorAll("input"),
-    ))
-      item.disabled = !checked;
-    for (const item of Array.from(
-      document.querySelector("#userstylesCont")!.querySelectorAll("input"),
-    ))
-      item.disabled = !checked;
+    appendConfig(setting, checkbox);
+    apply();
   };
 
-  toggleUserScripts();
+  setupToggle(data[0], "enableScripts", "#userscriptsCont", true);
+  setupToggle(data[1], "enableStyles", "#userstylesCont", false);
 };
 
 export default createUserscriptsSection;

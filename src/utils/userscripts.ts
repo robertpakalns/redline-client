@@ -1,4 +1,5 @@
 import { mkdir, readFile, writeFile, readdir, access } from "fs/promises";
+import { watch, type FSWatcher } from "fs";
 import { WebContents } from "electron";
 import { configDir } from "./config";
 import { join } from "path";
@@ -13,13 +14,15 @@ export interface ScriptMeta {
 }
 
 interface IUserscripts {
-  enable: boolean;
+  enableScripts: boolean;
+  enableStyles: boolean;
   scripts: ScriptMeta[];
   styles: Record<string, boolean>;
 }
 
 const defaultConfig: IUserscripts = {
-  enable: true,
+  enableScripts: true,
+  enableStyles: true,
   scripts: [],
   styles: {},
 };
@@ -70,9 +73,16 @@ const extractMetadata = (content: string, file: string): ScriptMeta => {
 };
 
 const handleConfig = (data: any): IUserscripts => ({
-  enable: typeof data.enable === "boolean" ? data.enable : true,
+  enableScripts:
+    typeof data.enableScripts === "boolean"
+      ? data.enableScripts
+      : defaultConfig.enableScripts,
+  enableStyles:
+    typeof data.enableStyles === "boolean"
+      ? data.enableStyles
+      : defaultConfig.enableStyles,
   scripts: Array.isArray(data.scripts) ? data.scripts : [],
-  styles: typeof data.styles === "object" ? data.styles : {},
+  styles: typeof data.styles === "object" && data.styles ? data.styles : {},
 });
 
 const handleObject = (obj: Record<string, boolean>, array: string[]): void => {
@@ -101,19 +111,18 @@ const prepareDirs = async (): Promise<void> => {
 };
 
 const getUserScriptsFiles = async (): Promise<void> => {
+  let raw: any = null;
   let data: IUserscripts;
   try {
-    data = handleConfig(JSON.parse(await readFile(userScriptsPath, "utf8")));
+    raw = JSON.parse(await readFile(userScriptsPath, "utf8"));
+    data = handleConfig(raw);
   } catch {
     data = JSON.parse(JSON.stringify(defaultConfig));
+    raw = JSON.parse(JSON.stringify(defaultConfig));
     await writeFile(userScriptsPath, JSON.stringify(defaultConfig, null, 2));
   }
 
-  const { enable, scripts, styles } = data;
-
-  const originalEnable = enable;
-  const originalScripts = JSON.stringify(scripts);
-  const originalStyles = JSON.stringify(styles);
+  const { enableScripts, enableStyles, scripts, styles } = data;
 
   userScripts = (await readdir(userscriptsFolder)).filter((s) =>
     s.endsWith(".js"),
@@ -139,15 +148,15 @@ const getUserScriptsFiles = async (): Promise<void> => {
 
   handleObject(styles, userStyles);
 
-  if (
-    originalEnable !== enable ||
-    originalScripts !== JSON.stringify(newScripts) ||
-    originalStyles !== JSON.stringify(styles)
-  ) {
-    await writeFile(
-      userScriptsPath,
-      JSON.stringify({ enable, scripts: newScripts, styles }, null, 2),
-    );
+  const next: IUserscripts = {
+    enableScripts,
+    enableStyles,
+    scripts: newScripts,
+    styles,
+  };
+
+  if (JSON.stringify(raw) !== JSON.stringify(next)) {
+    await writeFile(userScriptsPath, JSON.stringify(next, null, 2));
   }
 };
 
@@ -160,8 +169,8 @@ const setUserscripts = async (webContents: WebContents): Promise<void> => {
     await writeFile(userScriptsPath, JSON.stringify(defaultConfig, null, 2));
   }
 
-  const { enable, scripts } = data;
-  if (!enable) return;
+  const { enableScripts, scripts } = handleConfig(data);
+  if (!enableScripts) return;
 
   for (const el of userScripts) {
     const meta = scripts.find((s) => s.file === el);
@@ -177,26 +186,118 @@ const setUserscripts = async (webContents: WebContents): Promise<void> => {
   }
 };
 
-const setUserstyles = async (webContents: WebContents): Promise<void> => {
-  let data: IUserscripts;
+interface AppliedStyle {
+  key: string;
+  content: string;
+}
+
+const appliedStyles = new Map<string, AppliedStyle>();
+let pageReady = false;
+
+let queue: Promise<void> = Promise.resolve();
+const enqueue = (task: () => Promise<void>): Promise<void> => {
+  queue = queue.then(task).catch(() => {});
+  return queue;
+};
+
+const readConfigStrict = async (): Promise<IUserscripts | null> => {
   try {
-    data = JSON.parse(await readFile(userScriptsPath, "utf8"));
+    return handleConfig(JSON.parse(await readFile(userScriptsPath, "utf8")));
   } catch {
-    data = JSON.parse(JSON.stringify(defaultConfig));
-    await writeFile(userScriptsPath, JSON.stringify(defaultConfig, null, 2));
+    return null;
+  }
+};
+
+const removeStyle = async (
+  webContents: WebContents,
+  file: string,
+): Promise<void> => {
+  const applied = appliedStyles.get(file);
+  if (!applied) return;
+  appliedStyles.delete(file);
+  try {
+    await webContents.removeInsertedCSS(applied.key);
+  } catch {}
+};
+
+const reconcileStyles = async (webContents: WebContents): Promise<void> => {
+  if (!pageReady || webContents.isDestroyed()) return;
+
+  const data = await readConfigStrict();
+  if (!data) return;
+
+  let files: string[];
+  try {
+    files = (await readdir(userstylesFolder)).filter((s) => s.endsWith(".css"));
+  } catch {
+    files = [];
+  }
+  userStyles = files;
+
+  const before = JSON.stringify(data.styles);
+  handleObject(data.styles, files);
+  if (before !== JSON.stringify(data.styles)) {
+    await writeFile(userScriptsPath, JSON.stringify(data, null, 2));
   }
 
-  const { enable, styles } = data;
+  const desired = new Set(
+    data.enableStyles ? files.filter((f) => data.styles[f] !== false) : [],
+  );
 
-  for (const el of userStyles) {
-    if (styles[el] === false) continue;
-    const stylePath = join(userstylesFolder, el);
+  for (const file of [...appliedStyles.keys()])
+    if (!desired.has(file)) await removeStyle(webContents, file);
+
+  for (const file of desired) {
+    let content: string;
     try {
-      await access(stylePath);
-      const styleContent = await readFile(stylePath, "utf8");
-      if (enable) webContents.insertCSS(styleContent);
+      content = await readFile(join(userstylesFolder, file), "utf8");
+    } catch {
+      await removeStyle(webContents, file);
+      continue;
+    }
+
+    const applied = appliedStyles.get(file);
+    if (applied?.content === content) continue;
+
+    await removeStyle(webContents, file);
+    if (!pageReady || webContents.isDestroyed()) return;
+    try {
+      const key = await webContents.insertCSS(content);
+      appliedStyles.set(file, { key, content });
     } catch {}
   }
+};
+
+const watchStyles = (webContents: WebContents): void => {
+  let timer: NodeJS.Timeout | null = null;
+  const schedule = (): void => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = null;
+      enqueue(() => reconcileStyles(webContents));
+    }, 100);
+  };
+
+  const watchers: FSWatcher[] = [];
+  const add = (path: string, filter?: string): void => {
+    try {
+      const w = watch(path, (_, filename) => {
+        if (filter && filename !== filter) return;
+        if (!filter && filename && !filename.endsWith(".css")) return;
+        schedule();
+      });
+      w.on("error", () => {});
+      watchers.push(w);
+    } catch {}
+  };
+
+  add(userstylesFolder);
+  add(configDir, "userscripts.json");
+
+  webContents.once("destroyed", () => {
+    if (timer) clearTimeout(timer);
+    for (const w of watchers) w.close();
+  });
 };
 
 export const userscripts = async (webContents: WebContents): Promise<void> => {
@@ -209,13 +310,20 @@ export const userscripts = async (webContents: WebContents): Promise<void> => {
     "did-start-navigation",
     async (_, __, isInPlace, isMainFrame) => {
       if (isMainFrame && !isInPlace) {
-        await getUserScriptsFiles();
-        await setUserscripts(webContents);
+        pageReady = false;
+        appliedStyles.clear();
+        await enqueue(async () => {
+          await getUserScriptsFiles();
+          await setUserscripts(webContents);
+        });
       }
     },
   );
 
-  webContents.on("did-finish-load", async () => {
-    await setUserstyles(webContents);
+  webContents.on("did-finish-load", () => {
+    pageReady = true;
+    enqueue(() => reconcileStyles(webContents));
   });
+
+  watchStyles(webContents);
 };
