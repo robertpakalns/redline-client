@@ -318,6 +318,7 @@ export class Config {
       return;
     }
 
+    this.lastWritten = raw;
     const next = normalizeConfig(parsed);
     const changedKeys = diffConfig(this.data, next);
     if (changedKeys.length === 0) return;

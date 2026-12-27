@@ -14,9 +14,9 @@ const data: Setting[] = settings;
 
 export const sendNotification = (requires: RequiresType): void => {
   if (requires === "restart")
-    popup("#e74c3c", "Restart the client to apply this setting.");
+    popup("#e74c3c", "Settings changed. Restart the client to apply changes.");
   else if (requires === "refresh")
-    popup("#e89b0bff", "Refresh the page to apply this setting.");
+    popup("#e89b0bff", "Settings changed. Refresh the page to apply changes.");
 };
 
 export const appendConfig = (data: Setting, configCont: HTMLElement): void => {
@@ -53,6 +53,16 @@ export const appendConfig = (data: Setting, configCont: HTMLElement): void => {
 };
 
 export const generateConfigs = async (): Promise<void> => {
+  // Both modal edits and config.json saves arrive here as one change event
+  config.onChange(({ changedKeys }) => {
+    const requirements = data
+      .filter((setting) => changedKeys.includes(setting.config))
+      .map((setting) => setting.requires);
+
+    if (requirements.includes("restart")) sendNotification("restart");
+    else if (requirements.includes("refresh")) sendNotification("refresh");
+  });
+
   for (const el of data) {
     let configCont;
     if (el.type === "checkbox") {
@@ -65,7 +75,6 @@ export const generateConfigs = async (): Promise<void> => {
       configCont.checked = config.get(el.config) as boolean;
       configCont.addEventListener("change", async (e) => {
         await config.set(el.config, (e.target as HTMLInputElement).checked);
-        sendNotification(el.requires);
       });
       const checkbox = configCont;
       config.subscribe(el.config, (val) => {
@@ -75,7 +84,6 @@ export const generateConfigs = async (): Promise<void> => {
       configCont = createEl("select", {}, "", []) as HTMLSelectElement;
       configCont.addEventListener("change", async (e) => {
         await config.set(el.config, (e.target as HTMLOptionElement).value);
-        sendNotification(el.requires);
       });
 
       for (const i of el.select) {
