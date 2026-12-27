@@ -1,21 +1,16 @@
 import { createEl, popup } from "../../preload/preloadFunctions";
-import settingsJson from "../../../assets/settings.json";
+import {
+  settings,
+  type Requires,
+  type Setting,
+} from "../../constants/preload/settings";
 import { config } from "../../preload/config";
 
-type RequiresType = "restart" | "refresh" | null;
+type RequiresType = Requires | null | undefined;
 
-export interface Setting {
-  id?: string;
-  name: string;
-  description: string;
-  type: "checkbox" | "select";
-  config: string;
-  section: "settings";
-  requires?: RequiresType;
-  select?: string[];
-}
+export type { Setting };
 
-const data = settingsJson as Setting[];
+const data: Setting[] = settings;
 
 export const sendNotification = (requires: RequiresType): void => {
   if (requires === "restart")
@@ -70,7 +65,7 @@ export const generateConfigs = async (): Promise<void> => {
       configCont.checked = config.get(el.config) as boolean;
       configCont.addEventListener("change", async (e) => {
         await config.set(el.config, (e.target as HTMLInputElement).checked);
-        sendNotification(el.requires as RequiresType);
+        sendNotification(el.requires);
       });
       const checkbox = configCont;
       config.subscribe(el.config, (val) => {
@@ -80,17 +75,15 @@ export const generateConfigs = async (): Promise<void> => {
       configCont = createEl("select", {}, "", []) as HTMLSelectElement;
       configCont.addEventListener("change", async (e) => {
         await config.set(el.config, (e.target as HTMLOptionElement).value);
-        sendNotification(el.requires as RequiresType);
+        sendNotification(el.requires);
       });
 
-      if (el.select) {
-        for (const i of el.select) {
-          const option = createEl("option", { value: i }, "", [i]);
-          configCont.appendChild(option);
-        }
-
-        configCont.value = config.get(el.config) as string;
+      for (const i of el.select) {
+        const option = createEl("option", { value: i }, "", [i]);
+        configCont.appendChild(option);
       }
+
+      configCont.value = config.get(el.config) as string;
       const select = configCont;
       config.subscribe(el.config, (val) => {
         select.value = val as string;

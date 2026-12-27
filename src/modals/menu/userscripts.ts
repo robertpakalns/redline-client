@@ -1,10 +1,10 @@
 import { appendConfig, Setting, sendNotification } from "./generateConfigs";
-import settingsJson from "../../../assets/userscriptsSettings.json";
+import { userscriptsSettings } from "../../constants/preload/settings";
 import { createEl } from "../../preload/preloadFunctions";
 import { ScriptMeta } from "../../utils/userscripts";
 import { ipcRenderer } from "electron";
 
-const data = settingsJson as Setting[];
+const data: Setting[] = userscriptsSettings;
 
 const testCont = (
   className: string,
