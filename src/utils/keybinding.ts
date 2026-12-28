@@ -28,11 +28,16 @@ const keybinding = (mainWindow: BrowserWindow): void => {
 
   let keySet = newSet();
   const justChanged = new Set<string>();
+  let listeningForKeybind = false;
 
   const onJustChanged = (_: Electron.IpcMainEvent, code: string) => {
     justChanged.add(code);
   };
+  const onListening = (_: Electron.IpcMainEvent, listening: boolean) => {
+    listeningForKeybind = listening;
+  };
   ipcMain.on("keybind-just-changed", onJustChanged);
+  ipcMain.on("keybind-listening", onListening);
 
   const unsubscribe = config.subscribe("keybinding", () => {
     k = resolveKeybinds();
@@ -42,9 +47,12 @@ const keybinding = (mainWindow: BrowserWindow): void => {
   mainWindow.on("closed", () => {
     unsubscribe();
     ipcMain.off("keybind-just-changed", onJustChanged);
+    ipcMain.off("keybind-listening", onListening);
   });
 
   webContents.on("before-input-event", (e, input) => {
+    if (listeningForKeybind) return;
+
     if (keySet.has(input.code)) e.preventDefault();
 
     if (justChanged.has(input.code)) {

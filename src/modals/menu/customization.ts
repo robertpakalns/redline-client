@@ -50,11 +50,21 @@ const createCustomizationSection = async (cont: HTMLElement): Promise<void> => {
     const _inputChild = createEl("input", {
       type: "text",
       value: key,
+      readOnly: true,
     }) as HTMLInputElement;
+    _inputChild.addEventListener("focus", () => {
+      ipcRenderer.send("keybind-listening", true);
+    });
+    _inputChild.addEventListener("blur", () => {
+      ipcRenderer.send("keybind-listening", false);
+    });
     _inputChild.addEventListener("keydown", async (e) => {
       e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat) return;
       _inputChild.value = e.code;
       ipcRenderer.send("keybind-just-changed", e.code);
+      _inputChild.blur();
       await config.set(`keybinding.content.${name}`, e.code);
     });
 
@@ -63,6 +73,10 @@ const createCustomizationSection = async (cont: HTMLElement): Promise<void> => {
     const _name = createEl("td", { textContent: name });
     const _input = createEl("td", {}, "", [_inputChild]);
     const tr = createEl("tr", {}, "", [_name, _input]);
+    tr.addEventListener("click", (e) => {
+      if (e.target === _inputChild || _inputChild.disabled) return;
+      _inputChild.focus();
+    });
 
     keybindingCont.appendChild(tr);
   };

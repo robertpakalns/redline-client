@@ -39,35 +39,41 @@
             <div class="mainContentBlock" name="settingsSection">
                 <header>Settings</header>
 
-                <div class="settingsCont"></div>
+                <div class="sectionBody">
+                    <div class="settingsCont"></div>
 
-                <div class="block">
-                    <h1>Fast Join</h1>
-                    <div class="content">
-                        <button class="btn" id="joinLink">Join</button>
-                        <input type="url" id="joinLinkURL" />
+                    <div class="block">
+                        <h1>Fast Join</h1>
+                        <div class="content">
+                            <button class="btn" id="joinLink">Join</button>
+                            <input
+                                type="url"
+                                id="joinLinkURL"
+                                placeholder="Paste a game URL to join..."
+                            />
+                        </div>
+                        <div class="content">
+                            <div class="copy" id="currentURL"></div>
+                        </div>
                     </div>
-                    <div class="content">
-                        <div class="copy" id="currentURL"></div>
-                    </div>
-                </div>
 
-                <div class="block">
-                    <h1>Miscellaneous</h1>
-                    <div class="content misc">
-                        <a id="configFolder">Open Configs</a>
+                    <div class="block">
+                        <h1>Miscellaneous</h1>
+                        <div class="content misc">
+                            <a id="configFolder">Open Config</a>
 
-                        <button class="btn" id="importClientSettings">
-                            Import client settings
-                        </button>
+                            <button class="btn" id="importClientSettings">
+                                Import client settings
+                            </button>
 
-                        <button class="btn" id="exportClientSettings">
-                            Export client settings
-                        </button>
+                            <button class="btn" id="exportClientSettings">
+                                Export client settings
+                            </button>
 
-                        <button class="btn warning" id="relaunch">
-                            Relaunch Client
-                        </button>
+                            <button class="btn warning" id="relaunch">
+                                Relaunch Client
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -75,232 +81,255 @@
             <div class="mainContentBlock" name="customizationSection">
                 <header>Customization</header>
 
-                <div class="settingsCont"></div>
+                <div class="sectionBody">
+                    <div class="settingsCont"></div>
 
-                <table id="keybindingTable">
-                    <thead>
-                        <tr>
-                            <td>Name</td>
-                            <td>Key</td>
-                        </tr>
-                    </thead>
-                    <tbody id="keybindingBody"></tbody>
-                </table>
+                    <table id="keybindingTable">
+                        <thead>
+                            <tr>
+                                <td>Name</td>
+                                <td>Key</td>
+                            </tr>
+                        </thead>
+                        <tbody id="keybindingBody"></tbody>
+                    </table>
 
-                <div class="content">
-                    <div>Fast CSS URL</div>
-                    <input type="url" id="fastCSSURL" />
-                </div>
-                <div class="content">
-                    <textarea
-                        id="fastCSSValue"
-                        placeholder="Write your CSS here..."
-                    ></textarea>
-                </div>
+                    <div class="content">
+                        <div>Fast CSS URL</div>
+                        <input
+                            type="url"
+                            id="fastCSSURL"
+                            placeholder="https://example.com/custom.css"
+                        />
+                    </div>
+                    <div class="content">
+                        <textarea
+                            id="fastCSSValue"
+                            placeholder="Write your CSS here..."
+                        ></textarea>
+                    </div>
 
-                <div class="block">
-                    To use the swapper:
-                    <ol>
-                        <li>
-                            Make sure you enabled it in the menu modal Settings
-                            section.
-                        </li>
-                        <li>
-                            Get the file URL you want to swap and extract only
-                            the file name and extension.
-                        </li>
-                        <li>
-                            Open the
-                            <a href="#" id="swapperFolder">swapper folder</a>
-                            and place the file there.
-                        </li>
-                        <li>Reload the client to apply changes.</li>
-                        <li>
-                            <a
-                                class="url"
-                                href="https://github.com/robertpakalns/VoxtulateClient/wiki/Resource-Swapper"
-                            >
-                                Example with Voxtulate Client (Extended Swapper)
-                            </a>
-                        </li>
-                    </ol>
+                    <div class="block">
+                        To use the swapper:
+                        <ol>
+                            <li>
+                                Make sure you enabled it in the menu modal
+                                Settings section.
+                            </li>
+                            <li>
+                                Get the file URL you want to swap and extract
+                                only the file name and extension.
+                            </li>
+                            <li>
+                                Open the
+                                <a href="#" id="swapperFolder"
+                                    >swapper folder</a
+                                >
+                                and place the file there.
+                            </li>
+                            <li>Reload the client to apply changes.</li>
+                            <li>
+                                <a
+                                    class="url"
+                                    href="https://github.com/robertpakalns/VoxtulateClient/wiki/Resource-Swapper"
+                                >
+                                    Example with Voxtulate Client (Extended
+                                    Swapper)
+                                </a>
+                            </li>
+                        </ol>
+                    </div>
                 </div>
             </div>
 
             <div class="mainContentBlock" name="changelogSection">
                 <header>Changelog</header>
-                <div id="clientUpdates">
-                    <div id="clientUpdatesText"></div>
-                    <div id="clientUpdatesNavigator"></div>
+                <div class="sectionBody">
+                    <div id="clientUpdates">
+                        <div id="clientUpdatesText"></div>
+                        <div id="clientUpdatesNavigator"></div>
+                    </div>
                 </div>
             </div>
 
             <div class="mainContentBlock" name="infoSection">
                 <header>Redline Client</header>
-                <div class="block">
-                    <p>Redline Client is an unofficial Kirka.io client.</p>
-                    <h1>Features</h1>
-                    <ul>
-                        <li>Analytics</li>
-                        <li>Changelog</li>
-                        <li>Client</li>
+                <div class="sectionBody">
+                    <div class="block">
+                        <p>Redline Client is an unofficial Kirka.io client.</p>
+                        <h1>Features</h1>
                         <ul>
-                            <li>Deeplinks (redline: protocol)</li>
-                            <li>Discord Rich Presence</li>
-                            <li>FPS Uncap (unstable)</li>
-                            <li>Import/export client settings</li>
-                            <li>Proxy domains support</li>
+                            <li>Analytics</li>
+                            <li>Changelog</li>
+                            <li>Client</li>
+                            <ul>
+                                <li>Deeplinks (redline: protocol)</li>
+                                <li>Discord Rich Presence</li>
+                                <li>FPS Uncap (unstable)</li>
+                                <li>Import/export client settings</li>
+                                <li>Proxy domains support</li>
+                            </ul>
+                            <li>Customization</li>
+                            <ul>
+                                <li>Custom keybinding</li>
+                                <li>Fast CSS</li>
+                                <li>Userscripts</li>
+                                <li>Userstyles</li>
+                                <li>Resource swapper</li>
+                            </ul>
+                            <li>User customization</li>
+                            <ul>
+                                <li>Badges</li>
+                                <li>Login system</li>
+                            </ul>
+                            <li>User interface</li>
+                            <ul>
+                                <li>Client, OS, and engine stats in-game</li>
+                                <li>(Incoming) Friend search</li>
+                                <li>Tricko Links in player modals</li>
+                            </ul>
                         </ul>
-                        <li>Customization</li>
-                        <ul>
-                            <li>Custom keybinding</li>
-                            <li>Fast CSS</li>
-                            <li>Userscripts</li>
-                            <li>Userstyles</li>
-                            <li>Resource swapper</li>
-                        </ul>
-                        <li>User customization</li>
-                        <ul>
-                            <li>Badges</li>
-                            <li>Login system</li>
-                        </ul>
-                        <li>User interface</li>
-                        <ul>
-                            <li>Client, OS, and engine stats in-game</li>
-                            <li>(Incoming) Friend search</li>
-                            <li>Tricko Links in player modals</li>
-                        </ul>
-                    </ul>
-                </div>
+                    </div>
 
-                <div class="block">
-                    <h1>Client Safety</h1>
-                    This project is open-source. All Redline Client source code
-                    is publicly available in the
-                    <a
-                        class="url"
-                        href="https://github.com/robertpakalns/redline-client"
-                        >GitHub repository</a
-                    >. All builds are executed via GitHub Actions. If you have
-                    concerns about the safety of your private information while
-                    using Redline Client, feel free to inspect the source code.
-                    Trust in the client is based on trust in the developer.
-                    <a
-                        class="url"
-                        href="https://github.com/robertpakalns/redline-client/blob/main/PRIVACY.md"
-                        >Privacy Policy</a
-                    >
-                </div>
+                    <div class="block">
+                        <h1>Client Safety</h1>
+                        This project is open-source. All Redline Client source
+                        code is publicly available in the
+                        <a
+                            class="url"
+                            href="https://github.com/robertpakalns/redline-client"
+                            >GitHub repository</a
+                        >. All builds are executed via GitHub Actions. If you
+                        have concerns about the safety of your private
+                        information while using Redline Client, feel free to
+                        inspect the source code. Trust in the client is based on
+                        trust in the developer.
+                        <a
+                            class="url"
+                            href="https://github.com/robertpakalns/redline-client/blob/main/PRIVACY.md"
+                            >Privacy Policy</a
+                        >
+                    </div>
 
-                <div class="block">
-                    <h1>Credits</h1>
-                    <ul>
-                        <li>xip for Kirka.io</li>
-                        <li>
-                            Voxtulate Client (robertpakalns) for core features
-                        </li>
-                        <li>Juice Client (irrvlo) for additional features</li>
-                        <li>
-                            PVT, CarrySheriff, and Lightbulb for the client
-                            assets
-                        </li>
-                    </ul>
-                    <p>
-                        In partnership with Kirka clan
-                        <a class="url" href="https://discord.gg/BBchaJvZVU"
-                            >ImOn_Smoko</a
-                        >.
-                    </p>
-                </div>
+                    <div class="block">
+                        <h1>Credits</h1>
+                        <ul>
+                            <li>xip for Kirka.io</li>
+                            <li>
+                                Voxtulate Client (robertpakalns) for core
+                                features
+                            </li>
+                            <li>
+                                Juice Client (irrvlo) for additional features
+                            </li>
+                            <li>
+                                PVT, CarrySheriff, and Lightbulb for the client
+                                assets
+                            </li>
+                        </ul>
+                        <p>
+                            In partnership with Kirka clan
+                            <a class="url" href="https://discord.gg/BBchaJvZVU"
+                                >ImOn_Smoko</a
+                            >.
+                        </p>
+                    </div>
 
-                <footer>
-                    <button>
-                        <a href="https://github.com/robertpakalns" class="url"
-                            >by robertpakalns</a
-                        >
-                    </button>
-                    <button>
-                        <a href="https://discord.gg/cTE6CVuGen" class="url"
-                            >Community Server</a
-                        >
-                    </button>
-                    <button>
-                        <a href="https://discord.gg/yPjrUrvSzv" class="url"
-                            >Powered by Tricko</a
-                        >
-                    </button>
-                </footer>
+                    <footer>
+                        <button>
+                            <a
+                                href="https://github.com/robertpakalns"
+                                class="url"
+                                >by robertpakalns</a
+                            >
+                        </button>
+                        <button>
+                            <a href="https://discord.gg/cTE6CVuGen" class="url"
+                                >Community Server</a
+                            >
+                        </button>
+                        <button>
+                            <a href="https://discord.gg/yPjrUrvSzv" class="url"
+                                >Powered by Tricko</a
+                            >
+                        </button>
+                    </footer>
+                </div>
             </div>
 
             <div class="mainContentBlock" name="userscriptsSection">
                 <header>Userscripts</header>
 
-                <div class="settingsCont"></div>
+                <div class="sectionBody">
+                    <div class="settingsCont"></div>
 
-                <h1>Scripts</h1>
-                <div id="userscriptsCont"></div>
+                    <h1>Scripts</h1>
+                    <div id="userscriptsCont"></div>
 
-                <div class="block">
-                    To use the userscripts:
-                    <ol>
-                        <li>
-                            Open the
-                            <a href="#" id="userscriptsFolder"
-                                >userscripts folder</a
-                            >.
-                        </li>
-                        <li>
-                            Put there your scripts. Make sure the files are
-                            ending with the .js extension.
-                        </li>
-                        <li>Reload the client to apply changes.</li>
-                    </ol>
-                </div>
+                    <div class="block">
+                        To use the userscripts:
+                        <ol>
+                            <li>
+                                Open the
+                                <a href="#" id="userscriptsFolder"
+                                    >userscripts folder</a
+                                >.
+                            </li>
+                            <li>
+                                Put there your scripts. Make sure the files are
+                                ending with the .js extension.
+                            </li>
+                            <li>Reload the client to apply changes.</li>
+                        </ol>
+                    </div>
 
-                <h1>Styles</h1>
-                <div id="userstylesCont"></div>
+                    <h1>Styles</h1>
+                    <div id="userstylesCont"></div>
 
-                <div class="block">
-                    To use the userstyles:
+                    <div class="block">
+                        To use the userstyles:
 
-                    <ol>
-                        <li>
-                            Open the
-                            <a href="#" id="userstylesFolder"
-                                >userstyles folder</a
-                            >.
-                        </li>
-                        <li>
-                            Put there your styles. Make sure the files are
-                            ending with the .css extension.
-                        </li>
-                    </ol>
+                        <ol>
+                            <li>
+                                Open the
+                                <a href="#" id="userstylesFolder"
+                                    >userstyles folder</a
+                                >.
+                            </li>
+                            <li>
+                                Put there your styles. Make sure the files are
+                                ending with the .css extension.
+                            </li>
+                        </ol>
+                    </div>
                 </div>
             </div>
 
             <div class="mainContentBlock" name="analyticsSection">
                 <header>Analytics</header>
 
-                <div class="main">
-                    <div>
-                        <span>Time spent in client</span>
-                        <div id="totalTimeSpentInClient"></div>
+                <div class="sectionBody">
+                    <div class="main">
+                        <div>
+                            <span>Time spent in client</span>
+                            <div id="totalTimeSpentInClient"></div>
+                        </div>
+                        <div>
+                            <span>Time spent in-game</span>
+                            <div id="totalTimeSpentInGame"></div>
+                        </div>
+                        <div>
+                            <span>Total games played</span>
+                            <div id="totalGamesPlayed"></div>
+                        </div>
                     </div>
-                    <div>
-                        <span>Time spent in-game</span>
-                        <div id="totalTimeSpentInGame"></div>
-                    </div>
-                    <div>
-                        <span>Total games played</span>
-                        <div id="totalGamesPlayed"></div>
-                    </div>
-                </div>
 
-                <button id="updateAnalyticsData">Update Data</button>
+                    <button id="updateAnalyticsData">Update Data</button>
 
-                <div class="chartBlock">
-                    <h1>Last Week Activity</h1>
-                    <div id="lastWeekChart"></div>
+                    <div class="chartBlock">
+                        <h1>Last Week Activity</h1>
+                        <div id="lastWeekChart"></div>
+                    </div>
                 </div>
             </div>
         </div>

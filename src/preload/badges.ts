@@ -42,7 +42,6 @@ export const getRedlineBadges = async (): Promise<boolean> => {
 
     const data = await response.json();
     badgesMap = new Map(data.map((u: any) => [u.short_id, u]));
-    console.log(badgesMap);
 
     return true;
   } catch (err) {

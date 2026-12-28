@@ -21,7 +21,7 @@ export const sendNotification = (requires: RequiresType): void => {
 
 export const appendConfig = (data: Setting, configCont: HTMLElement): void => {
   const parentCont = document.querySelector(
-    `div[name=${data.section}Section] > div.settingsCont`,
+    `div[name=${data.section}Section] div.settingsCont`,
   );
 
   const name = createEl("div", {}, "name", [data.name]);
@@ -48,6 +48,23 @@ export const appendConfig = (data: Setting, configCont: HTMLElement): void => {
 
   const leftCont = createEl("div", {}, "leftCont", [upCont, downCont]);
   const cont = createEl("div", {}, "configCont", [leftCont, configCont]);
+
+  if (
+    configCont instanceof HTMLInputElement &&
+    configCont.type === "checkbox"
+  ) {
+    cont.classList.add("clickable");
+    cont.addEventListener("click", (e) => {
+      if (
+        e.target === configCont ||
+        configCont.disabled ||
+        (e.target as HTMLElement).closest("a, button, input, select, textarea")
+      )
+        return;
+
+      configCont.click();
+    });
+  }
 
   parentCont?.appendChild(cont);
 };

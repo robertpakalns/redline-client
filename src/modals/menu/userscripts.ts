@@ -53,6 +53,23 @@ const appendUserscriptConfig = (
   ]);
   const cont = createEl("div", {}, "configCont", [leftCont!, controls]);
 
+  if (
+    configCont instanceof HTMLInputElement &&
+    configCont.type === "checkbox"
+  ) {
+    cont.classList.add("clickable");
+    cont.addEventListener("click", (e) => {
+      if (
+        e.target === configCont ||
+        configCont.disabled ||
+        (e.target as HTMLElement).closest("a, button, input, select, textarea")
+      )
+        return;
+
+      configCont.click();
+    });
+  }
+
   parentCont?.appendChild(cont);
 };
 
@@ -81,7 +98,7 @@ const createUserscriptsSection = async () => {
 
 const renderUserscripts = (userScriptsConfig: IUserscripts): void => {
   document
-    .querySelector('div[name="userscriptsSection"] > .settingsCont')!
+    .querySelector('div[name="userscriptsSection"] .settingsCont')!
     .replaceChildren();
   document.querySelector("#userscriptsCont")!.replaceChildren();
   document.querySelector("#userstylesCont")!.replaceChildren();

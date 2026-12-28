@@ -26,25 +26,27 @@ const createAnalyticsSection = async (cont: HTMLElement) => {
     data.totalGamesPlayed,
   );
 
+  const chartCont = (cont.querySelector(".sectionBody") as HTMLElement) ?? cont;
+
   // Last week activity
   lastWeekChart(data.weekData);
 
   createPieChart(
-    cont,
+    chartCont,
     data.timeSpentPerHost,
     "Time Spent on Proxies",
     "proxies",
     (n) => formatDuration(n),
   );
   createPieChart(
-    cont,
+    chartCont,
     data.timeSpentPerRegion,
     "Time Spent on Regions",
     "regions",
     (n) => formatDuration(n),
   );
   createPieChart(
-    cont,
+    chartCont,
     data.entriesPerRegion,
     "Played matches on Regions",
     "matches",
