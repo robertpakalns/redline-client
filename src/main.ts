@@ -140,10 +140,26 @@ app.on("ready", () => {
   const webContents = mainWindow!.webContents;
 
   // Updater
+  let manualUpdateCheck = false;
+  const sendUpdateError = (err?: Error) => {
+    if (!manualUpdateCheck) return;
+    manualUpdateCheck = false;
+    webContents.send("client-update", {
+      error: err?.message || "Failed to check for updates.",
+    });
+  };
   autoUpdater.checkForUpdates();
-  autoUpdater.on("update-available", () =>
-    webContents.send("client-update", null),
-  );
+  autoUpdater.on("update-available", () => {
+    manualUpdateCheck = false;
+    webContents.send("client-update", null);
+  });
+  autoUpdater.on("update-not-available", () => {
+    if (manualUpdateCheck) {
+      manualUpdateCheck = false;
+      webContents.send("client-update", "up-to-date");
+    }
+  });
+  autoUpdater.on("error", (err) => sendUpdateError(err));
   autoUpdater.on("download-progress", (value) =>
     webContents.send("client-update", value),
   );
@@ -152,6 +168,10 @@ app.on("ready", () => {
   );
   ipcMain.on("client-update", (_, data) => {
     if (data === "update") autoUpdater.quitAndInstall();
+  });
+  ipcMain.on("check-for-updates", () => {
+    manualUpdateCheck = true;
+    autoUpdater.checkForUpdates().catch((err) => sendUpdateError(err));
   });
 
   ipcMain.on("relaunch", () =>

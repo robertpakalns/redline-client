@@ -101,6 +101,8 @@ class MenuModal extends Modal {
     // Update client
     ipcRenderer.on("client-update", (_, data) => {
       if (data === null) popup("rgb(45, 206, 72)", "Update available!");
+      else if (data === "up-to-date") popup("rgb(45, 206, 72)", "Up to date.");
+      else if (data?.error) popup("#e74c3c", data.error);
       else if (data === true) {
         const _updateButton = createEl(
           "button",
