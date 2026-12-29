@@ -320,6 +320,14 @@ const watchStyles = (webContents: WebContents): void => {
 };
 
 export const userscripts = (webContents: WebContents): void => {
+  webContents.ipc.handle(
+    "read-userscripts-config",
+    async (): Promise<string> => await readFile(userScriptsPath, "utf8"),
+  );
+  webContents.ipc.handle("update-userscripts-config", (_, content: string) =>
+    writeFile(userScriptsPath, JSON.stringify(content, null, 2)),
+  );
+
   enqueue(async () => {
     await ensureConfigFile();
     await prepareDirs();

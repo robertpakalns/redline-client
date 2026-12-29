@@ -8,6 +8,7 @@ import {
 } from "fs";
 import { DEFAULT_MENU_MODAL_KEY, MAIN_DOMAIN } from "../constants/shared";
 import { EventEmitter } from "events";
+import { ipcMain } from "electron";
 import { homedir } from "os";
 import { join } from "path";
 
@@ -328,3 +329,10 @@ export class Config {
 }
 
 export const config = new Config();
+
+export const registerConfigIPC = (): void => {
+  ipcMain.handle("config-get-all", () => config.getAll());
+  ipcMain.handle("config-set", (_, key: string, value: ConfigValue) =>
+    config.set(key, value),
+  );
+};

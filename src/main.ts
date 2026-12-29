@@ -8,14 +8,13 @@ import {
   config,
   configPath,
   configDir,
-  type ConfigValue,
+  registerConfigIPC,
 } from "./utils/config";
 import { app, BrowserWindow, ipcMain, shell, protocol } from "electron";
 import { fromRoot, getIcon, getHost } from "./utils/functions";
 import { APP_INFO, CLIENT_VERSION } from "./constants/main";
 import { writeFile, readFile } from "fs/promises";
 import electronUpdater from "electron-updater";
-import { join } from "path";
 
 // JavaScript modules
 import { userscripts } from "./utils/userscripts";
@@ -48,6 +47,7 @@ const handleURL = (url: string): void => {
   analytics.setEntry(url);
 };
 
+registerConfigIPC();
 ipcMain.handle("open-from-path", (_, path: string) => {
   const target = resolveInside(configDir, path);
   return target ? shell.openPath(target) : "Invalid path";
@@ -56,21 +56,6 @@ ipcMain.handle("shell-open-url", (_, url: string) => {
   try {
     if (new URL(url).protocol === "https:") shell.openExternal(url);
   } catch {}
-});
-ipcMain.handle("config-get-all", () => config.getAll());
-ipcMain.handle("config-set", (_, key: string, value: ConfigValue) =>
-  config.set(key, value),
-);
-ipcMain.handle(
-  "read-userscripts-config",
-  async (): Promise<string> =>
-    await readFile(join(configDir, "userscripts.json"), "utf8"),
-);
-ipcMain.handle("update-userscripts-config", (_, content: string) => {
-  writeFile(
-    join(configDir, "userscripts.json"),
-    JSON.stringify(content, null, 2),
-  );
 });
 ipcMain.handle("get-app-info", () => APP_INFO);
 ipcMain.handle("get-analytics-data", () => analytics.getAllData());
