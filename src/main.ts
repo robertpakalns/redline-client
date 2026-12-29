@@ -148,7 +148,9 @@ app.on("ready", () => {
       error: err?.message || "Failed to check for updates.",
     });
   };
-  autoUpdater.checkForUpdates();
+  webContents.once("did-finish-load", () => {
+    autoUpdater.checkForUpdates().catch(() => {});
+  });
   autoUpdater.on("update-available", () => {
     manualUpdateCheck = false;
     webContents.send("client-update", null);

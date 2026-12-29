@@ -55,15 +55,6 @@ img.logo#logo {
     }
 }
 
-.clientUpdateButton {
-    transition: 0.3s ease;
-
-    &:hover {
-        transform: scale(1.1);
-        color: gold;
-    }
-}
-
 /* Popup message */
 #clientPopup {
     --popup-accent: #d0322b;

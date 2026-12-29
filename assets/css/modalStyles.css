@@ -755,6 +755,34 @@ label:disabled {
     color: rgba(255, 255, 255, 0.42);
 }
 
+#clientVersion .clientUpdateButton {
+    width: 100%;
+    padding: 7px 14px;
+    font-size: 0.84rem;
+    font-weight: 500;
+    line-height: 1;
+    border-radius: 8px;
+    cursor: pointer;
+    color: #c8f7d0;
+    background: rgba(45, 206, 72, 0.14);
+    border: 1px solid rgba(45, 206, 72, 0.38);
+    transition:
+        color 0.2s ease,
+        background 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.2s ease;
+
+    &:hover {
+        color: #fff;
+        background: rgba(45, 206, 72, 0.26);
+        border-color: rgba(74, 222, 128, 0.62);
+    }
+
+    &:active {
+        transform: scale(0.97);
+    }
+}
+
 /* Settings cards */
 div[name="settingsSection"] .block {
     margin: 0 0 12px;
