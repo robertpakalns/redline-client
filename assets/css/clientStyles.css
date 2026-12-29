@@ -66,29 +66,123 @@ img.logo#logo {
 
 /* Popup message */
 #clientPopup {
-    padding: 10px;
-    color: white;
-    display: flex;
-    justify-content: center;
-    align-items: center;
+    --popup-accent: #d0322b;
     position: fixed;
-    bottom: 10px;
-    left: 10px;
-    font-size: 10px;
-    border-radius: 10px;
-    border: 1px solid rgb(50, 50, 50);
+    bottom: 20px;
+    left: 20px;
+    z-index: 1000001;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 240px;
+    max-width: 360px;
+    padding: 12px 16px 14px;
+    overflow: hidden;
+    border-radius: 12px;
+    border: 1px solid
+        color-mix(in srgb, var(--popup-accent) 42%, rgba(255, 255, 255, 0.08));
+    background:
+        linear-gradient(
+            135deg,
+            color-mix(in srgb, var(--popup-accent) 16%, transparent) 0%,
+            rgba(18, 20, 21, 0.78) 65%
+        ),
+        rgba(14, 11, 12, 0.84);
+    backdrop-filter: blur(20px) saturate(135%);
+    box-shadow:
+        0 12px 32px rgba(0, 0, 0, 0.45),
+        0 0 0 1px rgba(255, 255, 255, 0.04) inset,
+        0 0 20px color-mix(in srgb, var(--popup-accent) 14%, transparent);
+    color: rgba(255, 255, 255, 0.94);
+    font-family: "Roboto", sans-serif;
     cursor: pointer;
     user-select: none;
-    transition: 0.3s ease;
-    z-index: 1000001;
+    animation: popupIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    transition: 0.2s ease;
 
-    img {
-        height: 15px;
-        margin-right: 7px;
+    .popupIcon {
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        img {
+            width: 18px;
+            height: 18px;
+            display: block;
+            filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
+        }
+    }
+
+    .popupText {
+        font-size: 0.86rem;
+        font-weight: 500;
+        line-height: 1.35;
+        letter-spacing: 0.01em;
+    }
+
+    .popupProgress {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        height: 2px;
+        width: 100%;
+        background: var(--popup-accent);
+        opacity: 0.85;
+        transform-origin: left center;
+        animation: popupTimer 5s linear forwards;
     }
 
     &:hover {
-        transform: scale(1.05);
+        transform: translateY(-2px);
+        border-color: color-mix(
+            in srgb,
+            var(--popup-accent) 68%,
+            rgba(255, 255, 255, 0.14)
+        );
+        box-shadow:
+            0 16px 36px rgba(0, 0, 0, 0.52),
+            0 0 0 1px rgba(255, 255, 255, 0.06) inset,
+            0 0 24px color-mix(in srgb, var(--popup-accent) 22%, transparent);
+    }
+
+    &.closing {
+        animation: popupOut 0.22s ease forwards;
+        pointer-events: none;
+    }
+}
+
+@keyframes popupIn {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.96);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes popupOut {
+    from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+
+    to {
+        opacity: 0;
+        transform: translateY(8px) scale(0.97);
+    }
+}
+
+@keyframes popupTimer {
+    from {
+        transform: scaleX(1);
+    }
+
+    to {
+        transform: scaleX(0);
     }
 }
 

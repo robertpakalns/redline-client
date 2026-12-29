@@ -15,26 +15,35 @@ export const createEl = (
 export const popup = (color: string, text: string): void => {
   document.getElementById("clientPopup")?.remove();
 
-  const _bell: HTMLElement = createEl("img", {
-    src: "redline://local?path=assets/icons/bell.svg",
-  });
-  const _popup: HTMLElement = createEl("div", { id: "clientPopup" }, "", [
-    _bell,
-    text,
+  const icon = createEl("div", {}, "popupIcon", [
+    createEl("img", { src: "redline://local?path=assets/icons/bell.svg" }),
   ]);
-  _popup.style.background = color;
+  const message = createEl("span", { textContent: text }, "popupText");
+  const progress = createEl("div", {}, "popupProgress");
+  const _popup = createEl("div", { id: "clientPopup" }, "", [
+    icon,
+    message,
+    progress,
+  ]);
+  _popup.setAttribute("role", "status");
+  _popup.style.setProperty("--popup-accent", color);
 
   const audio = new Audio("redline://local?path=assets/sounds/pop.mp3");
   audio.volume = 0.3;
-  audio.play();
+  audio.play().catch(() => {});
 
+  let closed = false;
+  let timer: ReturnType<typeof setTimeout>;
   const closePopup = (): void => {
-    _popup.style.opacity = "0";
-    setTimeout(() => _popup.remove(), 200);
+    if (closed) return;
+    closed = true;
+    clearTimeout(timer);
+    _popup.classList.add("closing");
+    setTimeout(() => _popup.remove(), 220);
   };
 
   _popup.addEventListener("click", closePopup);
-  setTimeout(closePopup, 5000);
+  timer = setTimeout(closePopup, 5000);
 
   document.body.appendChild(_popup);
 };
