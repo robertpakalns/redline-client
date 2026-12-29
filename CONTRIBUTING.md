@@ -39,18 +39,15 @@ bunx napi build --release --platform --no-js --cwd src-rust/analytics
 bunx napi build --release --platform --no-js --cwd src-rust/drpc
 ```
 
-The napi CLI compiles two `.node` files per plugin:
+These commands build one native module per plugin for the host architecture.
 
-- Windows: `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc`
-- macOS: `x86_64-apple-darwin` and `aarch64-apple-darwin`
-- Linux: `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu`
-
-To build the client locally, you will need only one `.node` file for each plugin.
-
-5. Build Electron Client:
+4. Package the client locally. Replace `--x64` with `--arm64` on ARM64 machines.
 
 ```bash
-bun run build
+bun build.ts
+bunx electron-builder --dir --x64 --publish never
 ```
+
+The release workflow runs `bun run build` to package both x64 and arm64. Each OS job first builds `analytics` and `drpc` for both Rust targets using `--target`. The platform-specific `files` rules in `electron-builder.yml` expand `${arch}` for each package. Keep those filenames in sync with `src-rust/triplet.ts`.
 
 Contributions are open and welcome! Feel free to open issues or submit a pull request.
