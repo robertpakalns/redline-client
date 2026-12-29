@@ -1,6 +1,13 @@
-import { mkdir, readFile, readdir, rename, writeFile } from "fs/promises";
+import {
+  copyFile,
+  mkdir,
+  readFile,
+  readdir,
+  rename,
+  writeFile,
+} from "fs/promises";
 import { watch, type FSWatcher } from "fs";
-import { join } from "path";
+import { basename, join, resolve } from "path";
 
 interface SwapperConfig {
   enabled: boolean;
@@ -104,6 +111,23 @@ export class SwapperStore {
       throw new TypeError("Invalid swapper toggle");
 
     return this.sync(false, { name, enabled });
+  }
+
+  async addFile(sourcePath: string): Promise<void> {
+    try {
+      const dest = join(this.folder, basename(sourcePath));
+      if (resolve(sourcePath) !== resolve(dest)) {
+        await mkdir(this.folder, { recursive: true });
+        await copyFile(sourcePath, dest);
+      }
+      clearTimeout(this.timer);
+      this.folderChanged = false;
+      await this.sync(true);
+    } catch (err) {
+      console.error("Failed to add swapper file", err);
+      this.error = "Could not add file to the swapper folder.";
+      this.notify(this.state, false);
+    }
   }
 
   private sync(folderChanged: boolean, toggle?: Toggle, initial = false) {

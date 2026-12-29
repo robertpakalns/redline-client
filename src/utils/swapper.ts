@@ -1,4 +1,4 @@
-import { protocol, net, WebContents } from "electron";
+import { BrowserWindow, dialog, net, protocol, WebContents } from "electron";
 import { BLOCKED_DOMAINS } from "../constants/main";
 import { SwapperStore } from "./swapperStore";
 import { DOMAINS } from "../constants/shared";
@@ -72,6 +72,17 @@ export const swapper = async (webContents: WebContents): Promise<void> => {
   webContents.ipc.handle("swapper-toggle", (_, name, enabled) =>
     store.toggle(name, enabled),
   );
+  webContents.ipc.handle("swapper-add", async () => {
+    const win = BrowserWindow.fromWebContents(webContents);
+    const options = { properties: ["openFile" as const] };
+    const { canceled, filePaths } = win
+      ? await dialog.showOpenDialog(win, options)
+      : await dialog.showOpenDialog(options);
+    if (canceled || !filePaths.length) return false;
+    await store.addFile(filePaths[0]);
+
+    return true;
+  });
   const { webRequest } = webContents.session;
   webContents.once("destroyed", () => {
     store.stop();
@@ -79,34 +90,32 @@ export const swapper = async (webContents: WebContents): Promise<void> => {
     webRequest.onBeforeRequest(null);
   });
 
-  webRequest.onBeforeRequest(
-    async ({ url }, callback): Promise<void> => {
-      try {
-        const { protocol, host, pathname } = new URL(url);
+  webRequest.onBeforeRequest(async ({ url }, callback): Promise<void> => {
+    try {
+      const { protocol, host, pathname } = new URL(url);
 
-        if (protocol === "file:") return callback({});
+      if (protocol === "file:") return callback({});
 
-        // Block ads and other scripts which are not Kirka related
-        if (config.getAll().client.adblocker && BLOCKED_DOMAINS.has(host))
-          return callback({ cancel: true });
+      // Block ads and other scripts which are not Kirka related
+      if (config.getAll().client.adblocker && BLOCKED_DOMAINS.has(host))
+        return callback({ cancel: true });
 
-        if (DOMAINS.has(host)) {
-          const fileName = decodeURIComponent(pathname.split("/").pop()!);
-          if (
-            store.matches(fileName) &&
-            (await lstat(resolve(store.folder, fileName))).isFile()
-          )
-            return callback({
-              redirectURL: `redline://local?asset=${encodeURIComponent(fileName)}`,
-            });
-        }
-      } catch (e) {
-        console.error("Request hook error:", e);
+      if (DOMAINS.has(host)) {
+        const fileName = decodeURIComponent(pathname.split("/").pop()!);
+        if (
+          store.matches(fileName) &&
+          (await lstat(resolve(store.folder, fileName))).isFile()
+        )
+          return callback({
+            redirectURL: `redline://local?asset=${encodeURIComponent(fileName)}`,
+          });
       }
+    } catch (e) {
+      console.error("Request hook error:", e);
+    }
 
-      callback({});
-    },
-  );
+    callback({});
+  });
 
   await store.start();
 };

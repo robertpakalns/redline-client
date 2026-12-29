@@ -11,6 +11,7 @@ const createSwapperSection = (panel: HTMLElement): void => {
   master.disabled = true;
   appendConfig(swapperSetting, master);
 
+  const addBtn = panel.querySelector<HTMLButtonElement>("#swapperAdd")!;
   const files = panel.querySelector<HTMLElement>("#swapperFiles")!;
   const warning = panel.querySelector<HTMLElement>("#swapperWarning")!;
   const error = panel.querySelector<HTMLElement>("#swapperError")!;
@@ -19,6 +20,8 @@ const createSwapperSection = (panel: HTMLElement): void => {
 
   master.onchange = () =>
     ipcRenderer.invoke("swapper-toggle", null, master.checked);
+
+  addBtn.onclick = () => ipcRenderer.invoke("swapper-add");
 
   const render = (state: SwapperState) => {
     loaded = true;
