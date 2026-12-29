@@ -40,39 +40,45 @@ Unofficial Electron client for Kirka.io
 
 This project is open-source. All Redline Client source code is publicly available in the [GitHub repository](https://github.com/robertpakalns/redline-client). All builds are executed via GitHub Actions. If you have concerns about the safety of your private information while using Redline Client, feel free to inspect the source code. Trust in the client is based on trust in the developer. [Privacy Policy](https://github.com/robertpakalns/redline-client/blob/main/PRIVACY.md)
 
-## Default Keybinding
+## Default keybindings
 
-| Key      | Action                 |
-| -------- | ---------------------- |
-| `Escape` | Close Modal Window     |
-| `F1`     | Open Menu Window       |
-| `F5`     | Reload Page            |
-| `F11`    | Toggle Fullscreen Mode |
-| `F12`    | Toggle Developer Tools |
+| Key      | Action                  |
+| -------- | ----------------------- |
+| `Escape` | Close the current modal |
+| `F1`     | Open the client menu    |
+| `F5`     | Reload the page         |
+| `F11`    | Toggle fullscreen       |
+| `F12`    | Toggle Developer Tools  |
 
 ## Features
 
 - Analytics
+  - Playtime and match counts
+  - Weekly activity charts
+  - Region and proxy statistics
 - Changelog
 - Client
   - Adblocker
+  - Automatic update checks
   - Deeplinks (`redline:` protocol)
   - Discord Rich Presence
+  - Fast Join and game URL copying
   - FPS uncap (unstable)
+  - Fullscreen on startup
   - Import/export client settings
-  - Proxy domains support
+  - Proxy domain support
 - Customization
-  - Custom keybinding
-  - Fast CSS
-  - Userscripts
-  - Userstyles
-  - Resource swapper
+  - Custom keybindings
+  - Fast CSS with live editing and stylesheet URL support
+  - [Userscripts](USERSCRIPTS_API.md)
+  - Userstyles with live updates
+  - Resource swapper with per-file toggles and highlights for loaded files
 - User customization
-  - Badges
-  - Login system
+  - Linked account badges
 - User interface
   - Client, OS, and engine stats in-game
-  - (Incoming) friend search
+  - Friend and incoming request search by name or ID
+  - Menu shortcut hint
   - Tricko links in player modals
 
 ## Menu Modal
@@ -91,6 +97,4 @@ Redline Client uses `redline:` protocol to open the client. For example, `redlin
 - PVT, CarrySheriff, and Lightbulb for the client assets
 - slavcp for enject (in earlier versions of the client)
 
-In partnership with Kirka.io clan [ImOn_Smoko](https://discord.gg/BBchaJvZVU)
-
-by robertpakalns
+In partnership with Kirka.io clan [ImOn_Smoko](https://discord.gg/BBchaJvZVU).
