@@ -619,6 +619,7 @@ label:disabled {
 }
 
 #menuSideBarList {
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -803,27 +804,32 @@ div[name="settingsSection"] .block {
 }
 
 #swapper {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
+    [hidden] {
+        display: none;
+    }
 
-    input[type="radio"] {
-        cursor: pointer;
-        outline: none;
-        appearance: none;
-        width: 12px;
-        height: 12px;
-        border: 2px solid #d0322b;
-        border-radius: 50%;
-        transition: 0.2s ease;
+    .content {
+        margin-block: 12px;
+    }
 
-        &:hover {
-            box-shadow: 0 0 6px rgba(208, 50, 43, 0.6);
-        }
+    [role="alert"] {
+        color: #ffca80;
+        font-size: 0.88rem;
+    }
 
-        &:checked {
-            background-color: #d0322b;
-        }
+    #swapperFiles {
+        display: grid;
+        gap: 8px;
+        font-size: 0.88rem;
+    }
+
+    .resourceName {
+        flex: 1;
+        overflow-wrap: anywhere;
+    }
+
+    .configCont.pageHit {
+        background-color: rgba(208, 50, 43, 0.22);
     }
 }
 

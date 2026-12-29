@@ -9,6 +9,7 @@ import createUserscriptsSection from "./userscripts";
 import { generateConfigs } from "./generateConfigs";
 import createChangelogSection from "./changelog";
 import createAnalyticsSection from "./analytics";
+import createSwapperSection from "./swapper";
 import createSettingsSection from "./settings";
 import { getVersions } from "../../preload/preloadUtils";
 
@@ -19,6 +20,7 @@ class MenuModal extends Modal {
 
   async work() {
     generateConfigs();
+    createSwapperSection(this.cont.querySelector<HTMLElement>("#swapper")!);
 
     const _version = this.cont.querySelector("#clientVersion") as HTMLElement;
     _version!.textContent = (await getVersions()).REDLINE_CLIENT;
@@ -120,13 +122,14 @@ class MenuModal extends Modal {
       userscriptsFolder: "scripts",
       userstylesFolder: "styles",
       swapperFolder: "swapper",
+      swapperFolderLink: "swapper",
     };
+
     for (const [key, value] of Object.entries(openFromShell))
-      this.cont
-        .querySelector(`#${key}`)
-        ?.addEventListener("click", () =>
-          ipcRenderer.invoke("open-from-path", value),
-        );
+      this.cont.querySelector(`#${key}`)?.addEventListener("click", (event) => {
+        event.preventDefault();
+        ipcRenderer.invoke("open-from-path", value);
+      });
   }
 }
 

@@ -79,16 +79,6 @@ This project is open-source. All Redline Client source code is publicly availabl
 
 To open the menu modal, press `F1`. You can change the key in the Menu Modal.
 
-## Resource Swapper
-
-To use the swapper:
-
-1. Make sure you enabled it in the menu modal settings section
-2. Get the file URL you want to swap and extract only the file name and extension
-3. Go to `%userprofile%/Documents/RedlineClient/swapper` and place the file there
-4. Reload the client to apply changes
-5. [Example with Voxtulate Client (Extended Swapper)](https://github.com/robertpakalns/VoxtulateClient/wiki/Resource-Swapper)
-
 ## Deeplink
 
 Redline Client uses `redline:` protocol to open the client. For example, `redline://?url=path/to/page` opens the client with the page `https://kirka.io/path/to/page`. [Example with Voxtulate Client](https://github.com/robertpakalns/VoxtulateClient/wiki/Deeplinks).

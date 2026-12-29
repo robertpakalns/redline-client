@@ -1,6 +1,6 @@
 import { DOMAINS } from "../shared";
 
-export type Section = "settings" | "customization" | "userscripts";
+export type Section = "settings" | "customization" | "userscripts" | "swapper";
 export type Requires = "restart" | "refresh";
 
 interface BaseSetting {
@@ -86,15 +86,6 @@ export const settings = [
     section: "customization",
   },
   {
-    name: "Enable Resource Swapper",
-    description:
-      "Enables resource swapper which replaces game assets with local ones",
-    type: "checkbox",
-    config: "client.swapper",
-    section: "customization",
-    requires: "refresh",
-  },
-  {
     id: "enableFastCSS",
     name: "Enable Fast CSS",
     description: "Fast CSS will allow you to customize the game via CSS",
@@ -103,6 +94,17 @@ export const settings = [
     section: "customization",
   },
 ] satisfies Setting[];
+
+export const swapperSetting = {
+  id: "swapperEnabled",
+  name: "Enable Resource Swapper",
+  description:
+    "Enables resource swapper which replaces game assets with local ones",
+  type: "checkbox",
+  config: "enabled",
+  section: "swapper",
+  requires: "refresh",
+} as const satisfies CheckboxSetting;
 
 export const userscriptsSettings = [
   {

@@ -16,7 +16,6 @@ export interface IConfig {
     adblocker: boolean;
     fpsUncap: boolean;
     fullscreen: boolean;
-    swapper: boolean;
     domain: string;
   };
   interface: {
@@ -58,7 +57,6 @@ export const defaultConfig: IConfig = {
     adblocker: true,
     fpsUncap: false,
     fullscreen: false,
-    swapper: false,
     domain: MAIN_DOMAIN,
   },
   interface: {

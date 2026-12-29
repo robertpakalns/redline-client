@@ -20,11 +20,7 @@ import { join } from "path";
 // JavaScript modules
 import { userscripts } from "./utils/userscripts";
 import keybinding from "./utils/keybinding";
-import {
-  swapper,
-  registerRedlineProtocol,
-  resolveInside,
-} from "./utils/swapper";
+import { swapper, resolveInside } from "./utils/swapper";
 
 // Rust modules
 import analytics from "../src-rust/analytics/index";
@@ -111,9 +107,12 @@ const createWindow = (initialURL: string): void => {
   });
 
   userscripts(webContents);
-  mainWindow.loadURL(initialURL);
   keybinding(mainWindow);
-  swapper(webContents).catch((e) => console.error("Swapper error:", e));
+  swapper(webContents)
+    .catch((e) => console.error("Swapper error:", e))
+    .then(() => {
+      if (!webContents.isDestroyed()) webContents.loadURL(initialURL);
+    });
 };
 
 if (config.get("client.fpsUncap")) {
@@ -150,8 +149,6 @@ app.on("ready", () => {
     deeplinkURL || `https://${getHost()}`,
     CLIENT_VERSION,
   );
-
-  registerRedlineProtocol();
 
   createWindow(deeplinkURL || `https://${getHost()}`);
 

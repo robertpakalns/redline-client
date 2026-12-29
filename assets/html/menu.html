@@ -25,6 +25,9 @@
                 <button id="userscriptsSection" class="sideBarItem list-el">
                     Userscripts
                 </button>
+                <button id="swapperSection" class="sideBarItem list-el">
+                    Swapper
+                </button>
                 <button id="analyticsSection" class="sideBarItem list-el">
                     Analytics
                 </button>
@@ -108,35 +111,50 @@
                             placeholder="Write your CSS here..."
                         ></textarea>
                     </div>
+                </div>
+            </div>
+
+            <div class="mainContentBlock" name="swapperSection">
+                <header>Resource Swapper</header>
+                <div class="sectionBody" id="swapper">
+                    <div class="settingsCont"></div>
+                    <div class="content misc">
+                        <button class="btn" id="swapperFolder">
+                            Open Folder
+                        </button>
+                    </div>
+
+                    <h1>Files</h1>
+                    <p id="swapperWarning" role="alert" hidden>
+                        Subfolders are ignored. Move files directly into the
+                        swapper folder.
+                    </p>
+                    <p id="swapperError" role="alert" hidden></p>
+                    <div id="swapperFiles"></div>
 
                     <div class="block">
                         To use the swapper:
                         <ol>
                             <li>
-                                Make sure you enabled it in the menu modal
-                                Settings section.
-                            </li>
-                            <li>
-                                Get the file URL you want to swap and extract
-                                only the file name and extension.
+                                Enable the swapper in the settings modal Swapper
+                                section.
                             </li>
                             <li>
                                 Open the
-                                <a href="#" id="swapperFolder"
-                                    >swapper folder</a
-                                >
-                                and place the file there.
+                                <a href="#" id="swapperFolderLink">
+                                    swapper folder</a
+                                >.
                             </li>
-                            <li>Reload the client to apply changes.</li>
                             <li>
-                                <a
-                                    class="url"
-                                    href="https://github.com/robertpakalns/VoxtulateClient/wiki/Resource-Swapper"
-                                >
-                                    Example with Voxtulate Client (Extended
-                                    Swapper)
-                                </a>
+                                Place each replacement directly in the folder.
+                                Use the original filename and extension from the
+                                resource URL.
                             </li>
+                            <li>
+                                Choose which files to enable. New files are
+                                enabled by default.
+                            </li>
+                            <li>Refresh the page to apply changes.</li>
                         </ol>
                     </div>
                 </div>
@@ -270,6 +288,10 @@
                         To use the userscripts:
                         <ol>
                             <li>
+                                Enable the userscripts in the settings modal
+                                Userscripts section.
+                            </li>
+                            <li>
                                 Open the
                                 <a href="#" id="userscriptsFolder"
                                     >userscripts folder</a
@@ -290,6 +312,10 @@
                         To use the userstyles:
 
                         <ol>
+                            <li>
+                                Enable the userstyles in the settings modal
+                                Userscripts section.
+                            </li>
                             <li>
                                 Open the
                                 <a href="#" id="userstylesFolder"

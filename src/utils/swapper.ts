@@ -1,11 +1,11 @@
 import { protocol, net, WebContents } from "electron";
-import { mkdir, readdir, access } from "fs/promises";
 import { BLOCKED_DOMAINS } from "../constants/main";
+import { SwapperStore } from "./swapperStore";
 import { DOMAINS } from "../constants/shared";
 import { config, configDir } from "./config";
-import { watch, type FSWatcher } from "fs";
-import { join, resolve, sep } from "path";
 import { fromRoot } from "./functions";
+import { lstat } from "fs/promises";
+import { resolve, sep } from "path";
 import { pathToFileURL } from "url";
 
 // Resolve the path and make sure it stays inside the allowed directory
@@ -15,10 +15,18 @@ export const resolveInside = (base: string, target: string): string | null => {
   return full.startsWith(root + sep) ? full : null;
 };
 
-const swapperFolder = join(configDir, "swapper");
-
-export const registerRedlineProtocol = (): void => {
+const registerRedlineProtocol = (
+  webContents: WebContents,
+  store: SwapperStore,
+): void => {
+  // Only a new main document resets highlights. Ignore late responses from the old page.
+  let page = 0;
+  webContents.on("did-navigate", () => {
+    page++;
+    store.resetPageHits();
+  });
   protocol.handle("redline", async ({ url }) => {
+    const requestPage = page;
     const u = new URL(url);
 
     const assetName = u.searchParams.get("asset");
@@ -30,101 +38,48 @@ export const registerRedlineProtocol = (): void => {
         fromRoot("assets"),
         relPath.replace(/^assets[\/\\]/, ""),
       );
-    else if (assetName) localPath = resolveInside(swapperFolder, assetName);
+    else if (assetName && store.matches(assetName))
+      localPath = resolveInside(store.folder, assetName);
     else return new Response(null, { status: 404 });
 
     if (!localPath) return new Response(null, { status: 403 });
 
     try {
-      await access(localPath);
-      return net.fetch(pathToFileURL(localPath).toString());
+      const response = await net.fetch(pathToFileURL(localPath).toString());
+      if (
+        !relPath &&
+        assetName &&
+        response.ok &&
+        requestPage === page &&
+        !webContents.isDestroyed() &&
+        store.markPageHit(assetName)
+      )
+        webContents.send("swapper-hit", assetName);
+      return response;
     } catch {
       return new Response(null, { status: 404 });
     }
   });
 };
 
-// Watches the swapper folder and caches available filenames
-const createSwapper = () => {
-  let files = new Set<string>();
-  let watcher: FSWatcher | null = null;
-  let reloadTimer: NodeJS.Timeout | null = null;
-
-  const refreshFiles = async (): Promise<void> => {
-    try {
-      await mkdir(swapperFolder, { recursive: true });
-      files = new Set<string>(await readdir(swapperFolder));
-    } catch (e) {
-      console.error("Swapper: failed to read swapper folder", e);
-    }
-  };
-
-  const start = async (): Promise<void> => {
-    await refreshFiles();
-    if (watcher) return;
-
-    try {
-      watcher = watch(swapperFolder, () => {
-        if (reloadTimer) clearTimeout(reloadTimer);
-        reloadTimer = setTimeout(() => {
-          reloadTimer = null;
-          void refreshFiles();
-        }, 120);
-      });
-    } catch (e) {
-      console.error("Swapper: failed to watch swapper folder", e);
-    }
-  };
-
-  const stop = (): void => {
-    if (reloadTimer) {
-      clearTimeout(reloadTimer);
-      reloadTimer = null;
-    }
-    watcher?.close();
-    watcher = null;
-    files.clear();
-  };
-
-  const hasFile = async (name: string): Promise<boolean> => {
-    if (!files.has(name)) return false;
-    try {
-      await access(join(swapperFolder, name));
-      return true;
-    } catch {
-      return false;
-    }
-  };
-
-  return { start, stop, hasFile };
-};
-
-// Adblocker: independent of the swapper; never depends on filesystem state
-const isBlocked = (host: string): boolean => BLOCKED_DOMAINS.has(host);
-
 export const swapper = async (webContents: WebContents): Promise<void> => {
-  let adblockerEnabled = config.get("client.adblocker") as boolean;
-  let swapperEnabled = config.get("client.swapper") as boolean;
-
-  const swapperStore = createSwapper();
-  const init = swapperEnabled ? swapperStore.start() : Promise.resolve();
-
-  const unsubAdblocker = config.subscribe("client.adblocker", (enabled) => {
-    adblockerEnabled = enabled as boolean;
+  const store = new SwapperStore(configDir, (state, refresh) => {
+    if (!webContents.isDestroyed())
+      webContents.send("swapper-changed", state, refresh);
   });
-  const unsubSwapper = config.subscribe("client.swapper", (enabled) => {
-    swapperEnabled = enabled as boolean;
-    if (swapperEnabled) swapperStore.start();
-    else swapperStore.stop();
-  });
-
+  registerRedlineProtocol(webContents, store);
+  webContents.ipc.handle("swapper-get", () => store.state);
+  webContents.ipc.handle("swapper-toggle", (_, name, enabled) =>
+    store.toggle(name, enabled),
+  );
+  const { webRequest } = webContents.session;
   webContents.once("destroyed", () => {
-    unsubAdblocker();
-    unsubSwapper();
-    swapperStore.stop();
+    store.stop();
+    protocol.unhandle("redline");
+    webRequest.onBeforeRequest(null);
   });
 
-  webContents.session.webRequest.onBeforeRequest(
+  webRequest.onBeforeRequest(
     async ({ url }, callback): Promise<void> => {
       try {
         const { protocol, host, pathname } = new URL(url);
@@ -132,12 +87,15 @@ export const swapper = async (webContents: WebContents): Promise<void> => {
         if (protocol === "file:") return callback({});
 
         // Block ads and other scripts which are not Kirka related
-        if (adblockerEnabled && isBlocked(host))
+        if (config.getAll().client.adblocker && BLOCKED_DOMAINS.has(host))
           return callback({ cancel: true });
 
-        if (swapperEnabled && DOMAINS.has(host)) {
-          const fileName = pathname.split("/").pop();
-          if (fileName && (await swapperStore.hasFile(fileName)))
+        if (DOMAINS.has(host)) {
+          const fileName = decodeURIComponent(pathname.split("/").pop()!);
+          if (
+            store.matches(fileName) &&
+            (await lstat(resolve(store.folder, fileName))).isFile()
+          )
             return callback({
               redirectURL: `redline://local?asset=${encodeURIComponent(fileName)}`,
             });
@@ -150,5 +108,5 @@ export const swapper = async (webContents: WebContents): Promise<void> => {
     },
   );
 
-  await init;
+  await store.start();
 };
