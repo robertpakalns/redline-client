@@ -98,7 +98,12 @@ export const generateConfigs = async (): Promise<void> => {
         checkbox.checked = val as boolean;
       });
     } else if (el.type === "select") {
-      configCont = createEl("select", {}, "", []) as HTMLSelectElement;
+      configCont = createEl(
+        "select",
+        el.id ? { id: el.id } : {},
+        "",
+        [],
+      ) as HTMLSelectElement;
       configCont.addEventListener("change", async (e) => {
         await config.set(el.config, (e.target as HTMLOptionElement).value);
       });

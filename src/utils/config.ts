@@ -6,7 +6,11 @@ import {
   writeFileSync,
   type FSWatcher,
 } from "fs";
-import { DEFAULT_MENU_MODAL_KEY, MAIN_DOMAIN } from "../constants/shared";
+import {
+  DEFAULT_MENU_MODAL_KEY,
+  DEFAULT_MODAL_THEME,
+  MAIN_DOMAIN,
+} from "../constants/shared";
 import { EventEmitter } from "events";
 import { ipcMain } from "electron";
 import { homedir } from "os";
@@ -21,6 +25,7 @@ export interface IConfig {
   };
   interface: {
     modalHint: boolean;
+    modalTheme: string;
   };
   discord: {
     joinButton: boolean;
@@ -62,6 +67,7 @@ export const defaultConfig: IConfig = {
   },
   interface: {
     modalHint: true,
+    modalTheme: DEFAULT_MODAL_THEME,
   },
   discord: {
     joinButton: true,

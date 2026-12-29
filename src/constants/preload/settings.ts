@@ -1,4 +1,4 @@
-import { DOMAINS } from "../shared";
+import { DOMAINS, MODAL_THEMES } from "../shared";
 
 export type Section = "settings" | "customization" | "userscripts" | "swapper";
 export type Requires = "restart" | "refresh";
@@ -75,6 +75,15 @@ export const settings = [
     section: "settings",
     requires: "restart",
     select: [...DOMAINS],
+  },
+  {
+    id: "modalTheme",
+    name: "Modal Theme",
+    description: "Choose a theme for the client settings modal",
+    type: "select",
+    config: "interface.modalTheme",
+    section: "customization",
+    select: [...MODAL_THEMES],
   },
   {
     id: "enableKeybinding",

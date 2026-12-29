@@ -1,4 +1,7 @@
 import { createEl, popup } from "../../preload/preloadFunctions";
+import { DEFAULT_MODAL_THEME } from "../../constants/shared";
+import { getVersions } from "../../preload/preloadUtils";
+import { config } from "../../preload/config";
 import { ipcRenderer } from "electron";
 import Modal from "../modal";
 
@@ -9,9 +12,8 @@ import createUserscriptsSection from "./userscripts";
 import { generateConfigs } from "./generateConfigs";
 import createChangelogSection from "./changelog";
 import createAnalyticsSection from "./analytics";
-import createSwapperSection from "./swapper";
 import createSettingsSection from "./settings";
-import { getVersions } from "../../preload/preloadUtils";
+import createSwapperSection from "./swapper";
 
 class MenuModal extends Modal {
   constructor() {
@@ -19,6 +21,16 @@ class MenuModal extends Modal {
   }
 
   async work() {
+    const applyTheme = (theme: unknown): void => {
+      const value =
+        typeof theme === "string" && theme.trim()
+          ? theme.trim().toLowerCase()
+          : DEFAULT_MODAL_THEME.toLowerCase();
+      this.cont.dataset.theme = value;
+    };
+    applyTheme(config.get("interface.modalTheme"));
+    config.subscribe("interface.modalTheme", applyTheme);
+
     generateConfigs();
     createSwapperSection(this.cont.querySelector<HTMLElement>("#swapper")!);
 
