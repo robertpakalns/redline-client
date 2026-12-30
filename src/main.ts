@@ -178,8 +178,12 @@ app.on("ready", () => {
 
   ipcMain.on("relaunch", () =>
     confirmAction("Are you sure you want to relaunch the application?", () => {
+      config.stopWatching();
+      try {
+        analytics.setLastEntry();
+      } catch {}
       app.relaunch();
-      app.quit();
+      app.exit(0);
     }),
   );
 
