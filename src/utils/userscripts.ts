@@ -193,8 +193,7 @@ const setUserscripts = async (webContents: WebContents): Promise<void> => {
     try {
       await access(scriptPath);
       const script = await readFile(scriptPath, "utf8");
-      const content = new Function(script);
-      webContents.executeJavaScript(`(${content.toString()})()`);
+      webContents.executeJavaScript(`(function () {\n${script}\n})();`);
     } catch {}
   }
 };
@@ -324,8 +323,10 @@ export const userscripts = (webContents: WebContents): void => {
     "read-userscripts-config",
     async (): Promise<string> => await readFile(userScriptsPath, "utf8"),
   );
-  webContents.ipc.handle("update-userscripts-config", (_, content: string) =>
-    writeFile(userScriptsPath, JSON.stringify(content, null, 2)),
+  webContents.ipc.handle(
+    "update-userscripts-config",
+    (_, content: IUserscripts) =>
+      writeFile(userScriptsPath, JSON.stringify(content, null, 2)),
   );
 
   enqueue(async () => {
