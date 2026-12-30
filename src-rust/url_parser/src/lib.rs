@@ -11,7 +11,7 @@ pub fn parse_url(url: &str) -> Result<(String, Option<u16>, String, String, Stri
         .ok_or("Invalid URL: missing scheme")?;
 
     let host_end_idx = after_scheme
-        .find(|c| c == '/' || c == '?' || c == '#')
+        .find(['/', '?', '#'])
         .unwrap_or(after_scheme.len());
 
     let host_port = &after_scheme[..host_end_idx];
