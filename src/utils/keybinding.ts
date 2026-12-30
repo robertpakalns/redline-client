@@ -65,10 +65,18 @@ const keybinding = (mainWindow: BrowserWindow): void => {
       app.quit();
     }
 
-    if (input.control && input.shift && input.key.toLowerCase() === "c") {
+    // Ctrl + Shift + C
+    if (
+      input.type === "keyDown" &&
+      input.control &&
+      input.shift &&
+      input.key.toLowerCase() === "c"
+    ) {
       e.preventDefault();
       webContents.toggleDevTools();
     }
+
+    const isKeyDown = input.type === "keyDown";
 
     switch (input.code) {
       case k.CloseModal:
@@ -78,16 +86,16 @@ const keybinding = (mainWindow: BrowserWindow): void => {
           webContents.send("toggle-window", "null");
         break;
       case k.MenuModal:
-        webContents.send("toggle-window", "menuModal");
+        if (isKeyDown) webContents.send("toggle-window", "menuModal");
         break;
       case k.Reload:
-        webContents.reload();
+        if (isKeyDown) webContents.reload();
         break;
       case k.Fullscreen:
-        mainWindow.setFullScreen(!mainWindow.isFullScreen());
+        if (isKeyDown) mainWindow.setFullScreen(!mainWindow.isFullScreen());
         break;
       case k.DevTools:
-        webContents.toggleDevTools();
+        if (isKeyDown) webContents.toggleDevTools();
         break;
     }
   });
