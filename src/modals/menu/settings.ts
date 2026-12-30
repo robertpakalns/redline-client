@@ -28,6 +28,7 @@ const createSettingsSection = (cont: HTMLElement): void => {
     importClientSettings: "import-client-settings",
     exportClientSettings: "export-client-settings",
     checkForUpdates: "check-for-updates",
+    defaultSettings: "default-settings",
   };
   for (const [id, event] of Object.entries(settingsObject))
     cont

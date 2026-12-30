@@ -183,6 +183,13 @@ app.on("ready", () => {
     }),
   );
 
+  ipcMain.on("default-settings", () =>
+    confirmAction(
+      "Are you sure you want to reset all settings to default?",
+      () => config.default(),
+    ),
+  );
+
   config.startWatching();
   config.subscribe("discord.joinButton", (toggle) =>
     drpc.setJoinButton(toggle),
