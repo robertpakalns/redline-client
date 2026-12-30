@@ -1,7 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
-    <circle cx="250" cy="249.25" r="249.25" fill="rgb(0,0,0)" />
-    <circle cx="250" cy="250" r="200" fill="rgb(255,255,255)" />
-    <circle cx="250" cy="250" r="170" fill="rgb(0,0,0)" />
-    <circle cx="354" cy="202" r="32" fill="rgb(255,255,255)" />
-    <circle cx="266" cy="202" r="32" fill="rgb(255,255,255)" />
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500"><circle cx="250" cy="249.3" r="249.3"/><circle cx="250" cy="250" r="200" fill="#fff"/><circle cx="250" cy="250" r="170"/><circle cx="354" cy="202" r="32" fill="#fff"/><circle cx="266" cy="202" r="32" fill="#fff"/></svg>
