@@ -5,6 +5,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "strict": true,
+    "skipLibCheck": true,
   },
   "include": ["src", "bun-env.d.ts"],
   "exclude": ["node_modules", "src-rust/target"],
