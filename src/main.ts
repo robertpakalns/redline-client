@@ -100,6 +100,12 @@ const createWindow = (initialURL: string): void => {
     });
 };
 
+if (process.platform === "linux") {
+  const renderer = config.get("client.renderer");
+  if (renderer === "OpenGL") app.commandLine.appendSwitch("use-angle", "gl");
+  if (renderer === "Vulkan") app.commandLine.appendSwitch("use-angle", "vulkan");
+}
+
 if (config.get("client.fpsUncap")) {
   app.commandLine.appendSwitch("disable-frame-rate-limit");
   app.commandLine.appendSwitch("disable-gpu-vsync");

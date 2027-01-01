@@ -1,4 +1,4 @@
-import { DOMAINS, MODAL_THEMES } from "../shared";
+import { DOMAINS, MODAL_THEMES, RENDERERS } from "../shared";
 
 export type Section = "settings" | "customization" | "userscripts" | "swapper";
 export type Requires = "restart" | "refresh";
@@ -49,6 +49,19 @@ export const settings = [
     section: "settings",
     requires: "restart",
   },
+  ...(process.platform === "linux"
+    ? [
+        {
+          name: "Renderer",
+          description: "Choose a graphics backend or let Chromium decide",
+          type: "select",
+          config: "client.renderer",
+          section: "settings",
+          requires: "restart",
+          select: [...RENDERERS],
+        } satisfies SelectSetting,
+      ]
+    : []),
   {
     id: "drpcJoinButton",
     name: "Toggle Discord RPC Join Button",

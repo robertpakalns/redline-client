@@ -10,6 +10,7 @@ import {
   DEFAULT_MENU_MODAL_KEY,
   DEFAULT_MODAL_THEME,
   MAIN_DOMAIN,
+  RENDERERS,
 } from "../constants/shared";
 import { EventEmitter } from "events";
 import { ipcMain } from "electron";
@@ -20,6 +21,7 @@ export interface IConfig {
   client: {
     adblocker: boolean;
     fpsUncap: boolean;
+    renderer: (typeof RENDERERS)[number];
     fullscreen: boolean;
     domain: string;
   };
@@ -62,6 +64,7 @@ export const defaultConfig: IConfig = {
   client: {
     adblocker: true,
     fpsUncap: false,
+    renderer: "Automatic",
     fullscreen: false,
     domain: MAIN_DOMAIN,
   },
@@ -111,6 +114,10 @@ const normalizeConfig = (
     } else {
       result[key] = def;
     }
+  }
+
+  if (schema === defaultConfig && !RENDERERS.includes(result.client.renderer)) {
+    result.client.renderer = defaultConfig.client.renderer;
   }
 
   return result as IConfig;
